@@ -32,3 +32,9 @@ Or open the `android` folder in Android Studio.
 1. In Nextcloud: *Time Clock → Setup → Public PIN station* – enable it and copy the link.
 2. Start the app, paste the link, choose *PIN station* or *Admin*, **Save**.
 3. For a wall tablet enable *Kiosk lock*; Android asks for confirmation the first time it pins the app.
+
+
+## Build status
+
+The project builds with Gradle 8.7, JDK 21, Android SDK platform 34 and build-tools 34.0.0 (`gradle assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`, about 3 MB, debug-signed).
+It has been compiled but not yet run on a device or emulator. For a release build, create your own keystore and signing config.

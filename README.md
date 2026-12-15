@@ -11,7 +11,10 @@ completely offline and syncs with it, and an **Android app**. Modelled on the fe
 | Android app | [`android`](android) | Kotlin shell for the PIN station (kiosk tablets) or the manager UI |
 | Tests | [`tests`](tests) | Shared pay/leave scenarios run by both the PHP and the JavaScript engine |
 
-![PIN station](docs/screenshots/station-menu.png)
+![PIN station: scrollable name list, then PIN](docs/screenshots/station-name-selected.png)
+![Station menu](docs/screenshots/station-menu.png)
+![Request a time change](docs/screenshots/station-time-change.png)
+![Managers approve time changes](docs/screenshots/admin-time-change-approvals.png)
 
 ## Features
 
