@@ -15,6 +15,8 @@ Fixes found running on a live Nextcloud 35.0.4 server:
 - Kiosk (Nextcloud, desktop, Android): always a scrollable list of everyone; pick your name, enter your PIN (a PIN alone is no longer accepted; badge scans still are).
 - One-tap clock in/out; **time-change requests** (missed or wrong punch) with manager approval; time-off requests from the kiosk.
 - Nextcloud access is deny-by-default: only admins, the manager group and an optional employee group reach the back office; all admin changes are audited.
+- Named administrator users and a report-only role (users or group); Setup warns about unknown user ids.
+- `tools/mts_convert.py` converts a Time Clock MTS database to an importable backup.
 - Nextcloud 28–35 supported (APIs checked against the v35.0.4 source; not run on a live 35 server).
 - Database backup/restore covers time-change requests. See docs/ACCESS-CONTROL.md.
 

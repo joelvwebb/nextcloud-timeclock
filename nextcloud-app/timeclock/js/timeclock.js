@@ -193,12 +193,14 @@
 	let lookups = {};
 	const isMgr = () => me.role === 'admin' || me.role === 'manager';
 	const isAdmin = () => me.role === 'admin';
+	const isRep = () => isMgr() || me.role === 'reports';      // may run every report
+	const reportOnly = () => me.role === 'reports';            // no clock, no edits
 	let liveTimer = null;
 	let idleTimer = null;
 
 	async function loadLookups() {
 		const [departments, jobs, shifts] = await Promise.all(['departments', 'jobs', 'shifts'].map(e => api('GET', '/entity/' + e)));
-		lookups = { departments, jobs, shifts, employees: isMgr() ? await api('GET', '/entity/employees') : [] };
+		lookups = { departments, jobs, shifts, employees: isRep() ? await api('GET', '/entity/employees') : [] };
 	}
 	const opts = (list, label, none) => [[0, none || '— none —']].concat(list.map(x => [x.id, label(x)]));
 
@@ -409,14 +411,14 @@
 			last = await api('GET', '/report/' + st.type, { from: st.from, to: st.to, employee_id: st.emp, department_id: st.dept });
 			out.replaceChildren(h('h2', null, last.title), table(last.columns, last.rows));
 		});
-		const types = isMgr() ? Object.entries(me.report_types) : Object.entries(me.report_types).filter(([k]) => ['summary', 'daily', 'punchcard', 'tips', 'leave', 'timecard', 'ledger', 'holiday'].includes(k));
+		const types = isRep() ? Object.entries(me.report_types) : Object.entries(me.report_types).filter(([k]) => ['summary', 'daily', 'punchcard', 'tips', 'leave', 'timecard', 'ledger', 'holiday'].includes(k));
 		const body = h('div', null, h('div', { class: 'card noprint' },
 			h('div', { class: 'row' },
 				h('label', null, 'Report', h('select', { value: st.type, onchange: e => { st.type = e.target.value; run(); } }, types.map(([k, v]) => h('option', { value: k }, v)))),
 				h('label', null, 'From', h('input', { type: 'date', value: st.from, onchange: e => { st.from = e.target.value; run(); } })),
 				h('label', null, 'To', h('input', { type: 'date', value: st.to, onchange: e => { st.to = e.target.value; run(); } })),
-				isMgr() ? h('label', null, 'Employee', h('select', { value: String(st.emp), onchange: e => { st.emp = +e.target.value; run(); } }, h('option', { value: '0' }, 'All'), lookups.employees.map(e => h('option', { value: String(e.id) }, e.name)))) : null,
-				isMgr() ? h('label', null, 'Department', h('select', { value: String(st.dept), onchange: e => { st.dept = +e.target.value; run(); } }, h('option', { value: '0' }, 'All'), lookups.departments.map(d => h('option', { value: String(d.id) }, d.name)))) : null),
+				isRep() ? h('label', null, 'Employee', h('select', { value: String(st.emp), onchange: e => { st.emp = +e.target.value; run(); } }, h('option', { value: '0' }, 'All'), lookups.employees.map(e => h('option', { value: String(e.id) }, e.name)))) : null,
+				isRep() ? h('label', null, 'Department', h('select', { value: String(st.dept), onchange: e => { st.dept = +e.target.value; run(); } }, h('option', { value: '0' }, 'All'), lookups.departments.map(d => h('option', { value: String(d.id) }, d.name)))) : null),
 			h('div', { class: 'row' }, Object.entries(rg).map(([l, [f, t]]) => h('button', { class: 'btn small', onclick: () => { st.from = f; st.to = t; render(); } }, l)),
 				h('button', { class: 'primary', onclick: run }, 'Run'),
 				h('button', { class: 'btn', onclick: () => last && downloadCSV(`timeclock-${st.type}-${st.from}_${st.to}`, last.columns, last.rows) }, '⬇ Export CSV (Excel)'),
@@ -513,6 +515,7 @@
 
 	const SETTINGS = [
 		['General', [['timezone', 'Time zone (e.g. America/New_York; blank = server default)', 'text'], ['week_start', 'Week starts on', 'select', [[0, 'Sunday'], [1, 'Monday'], [2, 'Tuesday'], [3, 'Wednesday'], [4, 'Thursday'], [5, 'Friday'], [6, 'Saturday']]],
+			['admin_users', 'Administrator users: Nextcloud user ids, comma separated (full access, same as a Nextcloud admin)', 'text'], ['report_users', 'Report-only users: Nextcloud user ids, comma separated (all reports and Who’s in; cannot edit anything)', 'text'], ['report_group', 'Report-only group (optional Nextcloud group id)', 'text'],
 			['admin_group', 'Extra admin group (Nextcloud group id; NC admins are always admins)', 'text'], ['manager_group', 'Manager group (can edit times, approve requests, run reports)', 'text'],
 			['employee_group', 'Employee web-access group (optional: may use the web clock for their own time only). Everyone else can only use the kiosk.', 'text'],
 			['auto_enroll', 'Auto-create an employee record for users in the employee group when they open the app', 'checkbox'], ['employee_view_own', 'Employees may view their own timesheets and reports', 'checkbox'],
@@ -553,7 +556,7 @@
 			Object.entries(inputs).forEach(([k, el]) => { body[k] = el.type === 'checkbox' ? el.checked : el.value; });
 			if (regen) body.regen_kiosk = true;
 			const r = await api('POST', '/settings', body);
-			me.settings = r; const m = await api('GET', '/me'); me.station_url = m.station_url; toast('Settings saved'); render();
+			me.settings = r; const m = await api('GET', '/me'); me.station_url = m.station_url; toast(r._warnings && r._warnings.length ? 'Saved. Check: ' + r._warnings.join(' ') : 'Settings saved'); render();
 		});
 		const url = me.station_url ? location.origin + genUrl('/apps/timeclock/station/' + s.kiosk_token) : null;
 		box.append(
@@ -689,12 +692,12 @@
 
 	/* ---------------- shell ---------------- */
 	const TABS = () => [
-		['clock', 'Clock', viewClock, !me.desktop],
-		['timesheet', 'Timesheet', viewTimesheet, true],
-		['timeoff', 'Time off', viewTimeoff, true],
-		['tips', 'Tips', viewTips, true],
-		['whosin', "Who's in", viewWhosin, isMgr()],
-		['reports', 'Reports', viewReports, isMgr() || me.settings.employee_view_own],
+		['clock', 'Clock', viewClock, !me.desktop && !reportOnly()],
+		['timesheet', 'Timesheet', viewTimesheet, !reportOnly()],
+		['timeoff', 'Time off', viewTimeoff, !reportOnly()],
+		['tips', 'Tips', viewTips, !reportOnly()],
+		['whosin', "Who's in", viewWhosin, isRep()],
+		['reports', 'Reports', viewReports, isRep() || me.settings.employee_view_own],
 		['people', 'People', viewPeople, isAdmin()],
 		['data', 'Data', viewData, isAdmin()],
 		['setup', 'Setup', viewSetup, isAdmin()],

@@ -39,7 +39,7 @@ class ApiController extends BaseController {
 	public function me(): DataResponse {
 		return $this->guard(function () {
 			$role = $this->access->role($this->userId);
-			$emp = $this->myEmp();
+			$emp = $role === 'reports' ? null : $this->myEmp();
 			return [
 				'uid' => $this->userId, 'role' => $role,
 				'overview' => $emp ? $this->clock->overview($emp) : null,
@@ -94,7 +94,9 @@ class ApiController extends BaseController {
 	#[NoAdminRequired]
 	public function whosin(): DataResponse {
 		return $this->guard(function () {
-			$this->needManager();
+			if (!$this->access->isReporter($this->userId)) {
+				throw new UserError('Managers only.', 403);
+			}
 			return $this->reports->run('whosin', []);
 		});
 	}

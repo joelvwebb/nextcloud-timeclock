@@ -1,7 +1,7 @@
 'use strict';
 /* Same defaults as the Nextcloud app's SettingsService (a test keeps them in sync). */
 const DEFAULTS = {
-	timezone: '', week_start: 1, auto_enroll: false, employee_group: '', admin_group: '', manager_group: '', employee_view_own: true, idle_logout_minutes: 0,
+	timezone: '', week_start: 1, auto_enroll: false, employee_group: '', admin_users: '', report_users: '', report_group: '', admin_group: '', manager_group: '', employee_view_own: true, idle_logout_minutes: 0,
 	require_note: false, capture_photo: false, require_photo: false, capture_geo: false, early_punch_minutes: 0, tardy_grace: 5, missed_punch_hours: 16,
 	daily_ot1: 8.0, daily_ot2: 12.0, weekly_ot: 40.0, seventh_day_ot: false, ot_mult: 1.5, dt_mult: 2.0,
 	rounding_minutes: 0, rounding_mode: 'nearest', break_auto: false, break_after_hours: 6.0, break_minutes: 30,

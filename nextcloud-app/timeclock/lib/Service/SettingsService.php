@@ -12,6 +12,9 @@ class SettingsService {
 		'week_start' => 1,
 		'auto_enroll' => false,
 		'employee_group' => '',
+		'admin_users' => '',
+		'report_users' => '',
+		'report_group' => '',
 		'admin_group' => '',
 		'manager_group' => '',
 		'employee_view_own' => true,
@@ -64,7 +67,7 @@ class SettingsService {
 		'kiosk_show_hours' => true,
 	];
 
-	public const ADMIN_ONLY = ['kiosk_token', 'alert_email', 'admin_group', 'manager_group', 'employee_group'];
+	public const ADMIN_ONLY = ['kiosk_token', 'alert_email', 'admin_group', 'manager_group', 'employee_group', 'admin_users', 'report_users', 'report_group'];
 
 	private ?array $cache = null;
 

@@ -67,7 +67,7 @@ class AdminController extends BaseController {
 	public function list(string $entity): DataResponse {
 		return $this->guard(function () use ($entity) {
 			$entity = $this->entity($entity);
-			if (!in_array($entity, self::PUBLIC_READ, true)) {
+			if (!in_array($entity, self::PUBLIC_READ, true) && !$this->access->isReporter($this->userId)) {
 				$this->needManager();
 			}
 			$order = ['employees' => 'name', 'departments' => 'name', 'jobs' => 'name', 'shifts' => 'name', 'holidays' => 'date', 'messages' => 'id', 'adjustments' => 'date'][$entity];
@@ -220,7 +220,16 @@ class AdminController extends BaseController {
 				$changed[] = 'kiosk_token (regenerated)';
 			}
 			$this->audit('admin_settings', $changed ? implode(', ', $changed) : 'saved, no changes');
-			return $this->settings->forClient(true);
+			$out = $this->settings->forClient(true);
+			$warn = [];
+			foreach (['admin_users' => 'Administrator', 'report_users' => 'Report-only'] as $k => $label) {
+				$bad = $this->access->unknownUsers((string)$after[$k]);
+				if ($bad) {
+					$warn[] = "$label list has no matching Nextcloud account for: " . implode(', ', $bad);
+				}
+			}
+			$out['_warnings'] = $warn;
+			return $out;
 		});
 	}
 

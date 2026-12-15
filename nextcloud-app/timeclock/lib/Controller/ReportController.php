@@ -35,7 +35,7 @@ class ReportController extends BaseController {
 			if ($to !== '') {
 				$p['to'] = $to;
 			}
-			if (!$this->access->isManager($this->userId)) {
+			if (!$this->access->isReporter($this->userId)) {
 				if (!$this->settings->get()['employee_view_own'] || !in_array($type, ['summary', 'daily', 'punchcard', 'tips', 'leave', 'timecard', 'ledger', 'holiday'], true)) {
 					throw new UserError('Not allowed.', 403);
 				}
