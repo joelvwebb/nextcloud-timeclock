@@ -79,10 +79,10 @@ More: [nextcloud-app/timeclock/README.md](nextcloud-app/timeclock/README.md).
 Download the installer from the releases page (or build it, below).
 
 ```bash
-sudo apt install ./nextcloud-timeclock-desktop_1.0.0_amd64.deb      # Debian / Ubuntu
+sudo apt install ./nextcloud-timeclock-desktop_1.3.0_amd64.deb      # Debian / Ubuntu
 ```
 
-Windows: run `TimeClock-Setup-1.0.0.exe`. The installers are **not code-signed**, so Windows SmartScreen shows a warning
+Windows: run `TimeClock-Setup-1.3.0.exe`. The installers are **not code-signed**, so Windows SmartScreen shows a warning
 that you have to confirm.
 
 First start: the app asks you to choose an **administrator password** (local to that computer) and then shows the

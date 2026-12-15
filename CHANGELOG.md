@@ -11,6 +11,9 @@ Fixes found running on a live Nextcloud 35.0.4 server:
 - Tardy grace setting now says 0 = off.
 - Bump the version for every release: Nextcloud's script URLs only change with the version, so proxies such as Cloudflare otherwise keep serving the old JavaScript.
 
+## 1.3.0
+- Version bump: named admin users, report-only role, MTS converter, Nextcloud 28–35.
+
 ## 1.2.0
 - Kiosk (Nextcloud, desktop, Android): always a scrollable list of everyone; pick your name, enter your PIN (a PIN alone is no longer accepted; badge scans still are).
 - One-tap clock in/out; **time-change requests** (missed or wrong punch) with manager approval; time-off requests from the kiosk.
