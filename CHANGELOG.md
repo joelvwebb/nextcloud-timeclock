@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.3
+- Public PIN station renders as a plain page (no Nextcloud guest frame); clock and heading sizes scale to the screen.
+
 ## 1.2.2
 Fixes found running on a live Nextcloud 35.0.4 server:
 - Every data request failed with error 500 ("Could not load Time Clock"): on Nextcloud 35 the query builder returns a parameter object instead of a string, which `Repo::param()` rejected.
