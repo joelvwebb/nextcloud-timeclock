@@ -14,3 +14,13 @@ android/local.properties
 *.log
 dist-app/
 builds/
+
+# Real customer / employee data must never be committed (production data goes to the production server only)
+*.mdb
+*.accdb
+*.laccdb
+mts-import-output/
+timeclock-import*.json
+timeclock-backup*.json
+pins.csv
+**/chunks/
