@@ -113,7 +113,7 @@
 	/* ---------- actions ---------- */
 	async function login() {
 		try {
-			if (cfg.list && !sel) throw new Error('Tap your name first.');
+			if (!sel && !pin) throw new Error('Tap your name first.');
 			data = await post('/login', creds());
 			screen = 'menu'; result = null;
 			resetTimer(90000);
@@ -143,7 +143,9 @@
 	}
 
 	function startPunch(action) {
-		const needsForm = (action === 'in' || action === 'switch') && ((data.jobs && data.jobs.length) || cfg.require_note) || (action === 'out' && false);
+		// one tap in/out; ask only when a note is required, a job must be chosen (no default job) or the job is being switched
+		const hasJobs = data.jobs && data.jobs.length, defJob = data.employee.job_id || 0;
+		const needsForm = action === 'switch' || (action === 'in' && ((hasJobs && !defJob) || cfg.require_note));
 		if (needsForm) {
 			pendingAction = action;
 			draft.job_id = (data.open && data.open.job_id) || data.employee.job_id || 0;
@@ -151,7 +153,7 @@
 			screen = 'clockform'; result = null;
 			render();
 		} else {
-			doPunch(action, {});
+			doPunch(action, action === 'in' && defJob ? { job_id: defJob } : {});
 		}
 	}
 
@@ -176,22 +178,33 @@
 	function viewLogin() {
 		const pinInput = h('input', {
 			class: 'pinbox', type: 'password', inputmode: 'numeric', autocomplete: 'off', value: pin,
-			placeholder: cfg.list ? 'PIN' : 'Enter PIN or scan badge',
+			placeholder: 'PIN',
 			oninput: e => { pin = e.target.value; },
 			onkeydown: e => { if (e.key === 'Enter') { pin = e.target.value; login(); } },
 		});
-		setTimeout(() => { if (screen === 'login') pinInput.focus({ preventScroll: true }); }, 50);
 		const key = k => h('button', { class: 'btn', onclick: () => { pin += k; pinInput.value = pin; } }, k);
-		const needPin = !cfg.list || cfg.list_requires_pin;
+		const chosen = h('div', { class: 'chosen' });
+		const nameOf = id => (cfg.employees.find(e => e.id === id) || {}).name;
+		const showChosen = () => { chosen.textContent = sel ? 'Hello, ' + nameOf(sel) + ' – enter your PIN' : 'Tap your name, then enter your PIN'; };
+		showChosen();
+		// selecting a name must not re-render (that would scroll the list back to the top)
+		const buttons = cfg.employees.map(e => {
+			const btn = h('button', { class: 'btn' + (sel === e.id ? ' sel' : ''), 'data-id': String(e.id), onclick: () => {
+				sel = e.id; result = null; pin = ''; pinInput.value = '';
+				buttons.forEach(x => x.classList.toggle('sel', x.getAttribute('data-id') === String(e.id)));
+				showChosen(); pinInput.focus({ preventScroll: true });
+			} }, e.name);
+			return btn;
+		});
+		const list = h('div', { class: 'namelist' }, buttons.length ? buttons : h('p', { class: 'muted' }, 'No employees have been set up yet.'));
+		setTimeout(() => { const s2 = list.querySelector('.sel'); if (s2) s2.scrollIntoView({ block: 'nearest' }); }, 0);
 		return h('div', { class: 'panel' },
 			banner(),
-			cfg.list ? h('div', { class: 'namelist' }, cfg.employees.map(e =>
-				h('button', { class: 'btn' + (sel === e.id ? ' sel' : ''), onclick: () => { sel = e.id; result = null; if (!needPin) login(); else render(); } }, e.name))) : null,
-			needPin ? [pinInput,
-				h('div', { class: 'keypad' }, ['1', '2', '3', '4', '5', '6', '7', '8', '9',
-					h('button', { class: 'btn', onclick: () => { pin = ''; pinInput.value = ''; } }, 'Clear'), key('0'),
-					h('button', { class: 'btn', onclick: () => { pin = pin.slice(0, -1); pinInput.value = pin; } }, '⌫')].map(k => typeof k === 'string' ? key(k) : k)),
-				h('button', { class: 'primary wide', onclick: () => { pin = pinInput.value; login(); } }, 'Continue')] : null);
+			list, chosen, pinInput,
+			h('div', { class: 'keypad' }, ['1', '2', '3', '4', '5', '6', '7', '8', '9',
+				h('button', { class: 'btn', onclick: () => { pin = ''; pinInput.value = ''; } }, 'Clear'), key('0'),
+				h('button', { class: 'btn', onclick: () => { pin = pin.slice(0, -1); pinInput.value = pin; } }, '⌫')].map(k => typeof k === 'string' ? key(k) : k)),
+			h('button', { class: 'primary wide', onclick: () => { pin = pinInput.value; login(); } }, 'Continue'));
 	}
 
 	function stat(v, l) { return h('div', null, h('div', { class: 'stat' }, v), h('div', { class: 'stat-l' }, l)); }
@@ -201,6 +214,7 @@
 		const acts = [h('button', { class: 'primary', onclick: () => startPunch(open ? 'out' : 'in') }, open ? '⏹ Clock OUT' : '▶ Clock IN')];
 		if (open && d.jobs.length) acts.push(h('button', { class: 'btn', onclick: () => startPunch('switch') }, '🔀 Switch job'));
 		if (cfg.allow_timeoff) acts.push(h('button', { class: 'btn', onclick: () => { screen = 'timeoff'; result = null; draft.type = 'vacation'; draft.start = d.today; draft.end = ''; draft.hours = 8; draft.note = ''; render(); } }, '🏖 Request time off'));
+		if (cfg.allow_timechange) acts.push(h('button', { class: 'btn', onclick: () => { screen = 'timechange'; result = null; draft.tc_punch = 0; draft.tc_date = d.today; draft.tc_start = ''; draft.tc_end = ''; draft.tc_reason = ''; render(); } }, '✏️ Request time change'));
 		if (cfg.allow_tips) acts.push(h('button', { class: 'btn', onclick: () => { screen = 'tips'; result = null; draft.date = d.today; draft.cash = ''; draft.card = ''; draft.out = ''; draft.note = ''; render(); } }, '💵 Enter tips'));
 		acts.push(h('button', { class: 'btn', onclick: () => { screen = 'hours'; result = null; render(); } }, '📋 My hours & requests'));
 		return h('div', { class: 'panel' },
@@ -258,6 +272,32 @@
 			h('button', { class: 'btn wide', onclick: () => { screen = 'menu'; result = null; render(); } }, 'Back'));
 	}
 
+	function viewTimechange() {
+		const f = (label, el) => h('label', null, label, el);
+		const pick = id => {
+			draft.tc_punch = id;
+			const p = (data.punches || []).find(x => x.id === id);
+			if (p) { draft.tc_date = p.date; draft.tc_start = p.start; draft.tc_end = p.end; }
+			render();
+		};
+		return h('div', { class: 'panel' },
+			banner(),
+			h('h1', null, 'Request a time change'),
+			h('p', { class: 'muted', style: 'text-align:center' }, 'A manager must approve it before your timesheet changes.'),
+			f('What needs to change?', h('select', { value: String(draft.tc_punch), onchange: e => pick(+e.target.value) },
+				h('option', { value: '0' }, 'I forgot to punch – add a shift'),
+				(data.punches || []).map(p => h('option', { value: String(p.id) }, `Fix: ${p.in} – ${p.out || 'still in'}`)))),
+			f('Day the shift started', h('input', { type: 'date', value: draft.tc_date, onchange: e => { draft.tc_date = e.target.value; } })),
+			f('Correct start time', h('input', { type: 'time', value: draft.tc_start, onchange: e => { draft.tc_start = e.target.value; } })),
+			f('Correct end time', h('input', { type: 'time', value: draft.tc_end, onchange: e => { draft.tc_end = e.target.value; } })),
+			f('Reason (required)', h('textarea', { rows: 2, value: draft.tc_reason, oninput: e => { draft.tc_reason = e.target.value; } })),
+			h('button', { class: 'primary wide', onclick: () => {
+				if (!draft.tc_start || !draft.tc_end) { result = { ok: false, text: 'Enter the start and end times.' }; return render(); }
+				submitForm('/timechange', { punch_id: draft.tc_punch, date: draft.tc_date, start: draft.tc_start, end: draft.tc_end, reason: draft.tc_reason }, 'Time change submitted for approval.');
+			} }, 'Submit request'),
+			h('button', { class: 'btn wide', onclick: () => { screen = 'menu'; result = null; render(); } }, 'Back'));
+	}
+
 	function viewTips() {
 		const f = (label, el) => h('label', null, label, el);
 		const num = k => h('input', { type: 'number', step: '0.01', min: '0', value: draft[k], oninput: e => { draft[k] = e.target.value; } });
@@ -285,6 +325,10 @@
 			d.timeoff.length ? h('table', null, d.timeoff.map(r => h('tr', null,
 				h('td', null, r.type), h('td', null, r.start_date + (r.end_date !== r.start_date ? ' → ' + r.end_date : '')), h('td', null, r.status),
 				h('td', null, r.status === 'pending' ? h('button', { class: 'btn', onclick: () => submitForm('/timeoff/cancel', { id: r.id }, 'Request cancelled.') }, 'Cancel') : '')))) : h('p', { class: 'muted' }, 'None'),
+			h('h3', null, 'Time change requests'),
+			(d.timechanges || []).length ? h('table', null, d.timechanges.map(r => h('tr', null,
+				h('td', null, (r.punch_id ? 'Fix ' : 'Add ') + r.in + ' – ' + r.out), h('td', null, r.status),
+				h('td', null, r.status === 'pending' ? h('button', { class: 'btn', onclick: () => submitForm('/timechange/cancel', { id: r.id }, 'Request cancelled.') }, 'Cancel') : '')))) : h('p', { class: 'muted' }, 'None'),
 			h('button', { class: 'btn wide', onclick: () => { screen = 'menu'; result = null; render(); } }, 'Back'));
 	}
 
@@ -298,7 +342,7 @@
 	}
 
 	function render() {
-		const views = { login: viewLogin, menu: viewMenu, clockform: viewClockForm, timeoff: viewTimeoff, tips: viewTips, hours: viewHours, done: viewDone };
+		const views = { login: viewLogin, menu: viewMenu, clockform: viewClockForm, timeoff: viewTimeoff, timechange: viewTimechange, tips: viewTips, hours: viewHours, done: viewDone };
 		root.replaceChildren(
 			h('div', { class: 'panel' }, h('h1', null, cfg.title), clockEl, dateEl),
 			views[screen](),

@@ -25,6 +25,10 @@ abstract class BaseController extends Controller {
 
 	protected function guard(callable $f): DataResponse {
 		try {
+			// every backend call needs a role (administrator, manager or permitted employee)
+			if (!$this->access->hasAccess($this->userId)) {
+				throw new UserError('You do not have access to Time Clock. Use the kiosk to punch in and out.', 403);
+			}
 			return new DataResponse($f());
 		} catch (UserError $e) {
 			return new DataResponse(['error' => $e->getMessage()], $e->getCode() ?: 400);

@@ -12,6 +12,8 @@ return ['routes' => [
 	['name' => 'kiosk#punch', 'url' => '/station/{token}/punch', 'verb' => 'POST'],
 	['name' => 'kiosk#timeoff', 'url' => '/station/{token}/timeoff', 'verb' => 'POST'],
 	['name' => 'kiosk#cancelTimeoff', 'url' => '/station/{token}/timeoff/cancel', 'verb' => 'POST'],
+	['name' => 'kiosk#timechange', 'url' => '/station/{token}/timechange', 'verb' => 'POST'],
+	['name' => 'kiosk#cancelTimechange', 'url' => '/station/{token}/timechange/cancel', 'verb' => 'POST'],
 	['name' => 'kiosk#tip', 'url' => '/station/{token}/tip', 'verb' => 'POST'],
 
 	// Authenticated API
@@ -29,6 +31,9 @@ return ['routes' => [
 	['name' => 'api#timeoff', 'url' => '/api/timeoff', 'verb' => 'GET'],
 	['name' => 'api#requestTimeoff', 'url' => '/api/timeoff', 'verb' => 'POST'],
 	['name' => 'api#decideTimeoff', 'url' => '/api/timeoff/{id}/decide', 'verb' => 'POST', 'requirements' => $id],
+	['name' => 'api#timechanges', 'url' => '/api/timechange', 'verb' => 'GET'],
+	['name' => 'api#decideTimechange', 'url' => '/api/timechange/{id}/decide', 'verb' => 'POST', 'requirements' => $id],
+	['name' => 'api#cancelTimechange', 'url' => '/api/timechange/{id}', 'verb' => 'DELETE', 'requirements' => $id],
 	['name' => 'api#cancelTimeoff', 'url' => '/api/timeoff/{id}', 'verb' => 'DELETE', 'requirements' => $id],
 	['name' => 'api#tips', 'url' => '/api/tips', 'verb' => 'GET'],
 	['name' => 'api#addTip', 'url' => '/api/tips', 'verb' => 'POST'],

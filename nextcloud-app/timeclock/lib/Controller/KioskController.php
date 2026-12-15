@@ -6,6 +6,7 @@ namespace OCA\TimeClock\Controller;
 use OCA\TimeClock\Db\Repo;
 use OCA\TimeClock\Service\ClockService;
 use OCA\TimeClock\Service\SettingsService;
+use OCA\TimeClock\Service\TimeChangeService;
 use OCA\TimeClock\Service\TimeOffService;
 use OCA\TimeClock\Service\UserError;
 use OCP\AppFramework\Controller;
@@ -31,6 +32,7 @@ class KioskController extends Controller {
 		private SettingsService $settings,
 		private ClockService $clock,
 		private TimeOffService $timeoff,
+		private TimeChangeService $timechange,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -49,20 +51,23 @@ class KioskController extends Controller {
 	}
 
 	/** @throws UserError */
+	/**
+	 * Staff pick their name from the list and type their PIN. A badge/card code (keyboard-style reader) is also
+	 * accepted for the chosen person, or alone when nobody is selected. A PIN on its own is never enough.
+	 */
 	private function auth(string $pin, int $employeeId): array {
-		$s = $this->settings->get();
 		$pin = trim($pin);
-		if ($employeeId > 0 && $s['kiosk_list']) {
-			$e = $this->repo->one('employees', $employeeId);
-			if ($e && $e['active']) {
-				if (!$s['kiosk_list_requires_pin'] || ($e['pin'] !== '' && hash_equals((string)$e['pin'], $pin))) {
+		if ($pin !== '') {
+			if ($employeeId > 0) {
+				$e = $this->repo->one('employees', $employeeId);
+				if ($e && $e['active'] && (($e['pin'] !== '' && hash_equals((string)$e['pin'], $pin)) || ($e['badge'] !== '' && hash_equals((string)$e['badge'], $pin)))) {
 					return $e;
 				}
-			}
-		} elseif ($pin !== '') {
-			foreach ($this->repo->all('employees', [['active', '=', 1]]) as $e) {
-				if (($e['pin'] !== '' && hash_equals((string)$e['pin'], $pin)) || ($e['badge'] !== '' && hash_equals((string)$e['badge'], $pin))) {
-					return $e;
+			} else {
+				foreach ($this->repo->all('employees', [['active', '=', 1]]) as $e) {
+					if ($e['badge'] !== '' && hash_equals((string)$e['badge'], $pin)) {
+						return $e;
+					}
 				}
 			}
 		}
@@ -100,14 +105,12 @@ class KioskController extends Controller {
 		return $this->run($token, function () {
 			$s = $this->settings->get();
 			$list = [];
-			if ($s['kiosk_list']) {
-				foreach ($this->repo->all('employees', [['active', '=', 1]], 'name') as $e) {
-					$list[] = ['id' => $e['id'], 'name' => $e['name']];
-				}
+			foreach ($this->repo->all('employees', [['active', '=', 1]], 'name') as $e) {
+				$list[] = ['id' => $e['id'], 'name' => $e['name']];
 			}
 			return [
-				'title' => $s['kiosk_title'], 'list' => $s['kiosk_list'], 'employees' => $list,
-				'list_requires_pin' => $s['kiosk_list_requires_pin'],
+				'title' => $s['kiosk_title'], 'list' => true, 'employees' => $list,
+				'allow_timechange' => $s['kiosk_allow_timechange'],
 				'capture_photo' => $s['capture_photo'], 'require_photo' => $s['require_photo'],
 				'capture_geo' => $s['capture_geo'], 'require_note' => $s['require_note'],
 				'allow_timeoff' => $s['kiosk_allow_timeoff'], 'allow_tips' => $s['kiosk_allow_tips'],
@@ -208,6 +211,37 @@ class KioskController extends Controller {
 			}
 			$this->repo->insert('tips', ['employee_id' => $e['id'], 'date' => $date ?: date('Y-m-d'), 'cash' => $cash, 'card' => $card, 'paid_out' => $paid_out, 'note' => mb_substr($note, 0, 250)]);
 			$this->clock->audit('station:' . $e['name'], 'tip', $e['id'], "cash $cash card $card out $paid_out");
+			return $this->view($e);
+		});
+	}
+
+	#[PublicPage]
+	#[NoCSRFRequired]
+	#[AnonRateLimit(limit: 60, period: 60)]
+	#[BruteForceProtection(action: 'timeclock_pin')]
+	public function timechange(string $token, string $pin = '', int $employee_id = 0, int $punch_id = 0, string $date = '', string $start = '', string $end = '', string $reason = ''): DataResponse {
+		return $this->run($token, function () use ($pin, $employee_id, $punch_id, $date, $start, $end, $reason) {
+			if (!$this->settings->get()['kiosk_allow_timechange']) {
+				throw new UserError('Time change requests are not available here.', 400);
+			}
+			$e = $this->auth($pin, $employee_id);
+			$this->timechange->request($e, $punch_id, $date, $start, $end, $reason, 'station:' . $e['name']);
+			return $this->view($e);
+		});
+	}
+
+	#[PublicPage]
+	#[NoCSRFRequired]
+	#[AnonRateLimit(limit: 60, period: 60)]
+	#[BruteForceProtection(action: 'timeclock_pin')]
+	public function cancelTimechange(string $token, string $pin = '', int $employee_id = 0, int $id = 0): DataResponse {
+		return $this->run($token, function () use ($pin, $employee_id, $id) {
+			$e = $this->auth($pin, $employee_id);
+			$r = $this->repo->one('timechange', $id);
+			if (!$r || $r['employee_id'] !== $e['id'] || $r['status'] !== 'pending') {
+				throw new UserError('Only your own pending requests can be cancelled.', 400);
+			}
+			$this->timechange->cancel($id, 'station:' . $e['name']);
 			return $this->view($e);
 		});
 	}

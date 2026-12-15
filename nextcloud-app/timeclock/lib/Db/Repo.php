@@ -35,6 +35,10 @@ class Repo {
 			'hours_per_day' => 'f', 'hours_total' => 'f', 'status' => 's', 'note' => 's',
 			'decided_by' => 's', 'decided_at' => 'i', 'created' => 'i',
 		],
+		'timechange' => [
+			'employee_id' => 'i', 'punch_id' => 'i', 'clock_in' => 'i', 'clock_out' => 'i', 'orig_in' => 'i', 'orig_out' => 'i',
+			'reason' => 's', 'status' => 's', 'decided_by' => 's', 'decided_at' => 'i', 'created' => 'i',
+		],
 		'tips' => [
 			'employee_id' => 'i', 'date' => 's', 'cash' => 'f', 'card' => 'f',
 			'paid_out' => 'f', 'note' => 's',

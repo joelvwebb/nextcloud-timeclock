@@ -24,6 +24,7 @@ function naturalKey(t, r) {
 		case 'leave_rules': return r.employee_id + '|' + r.type;
 		case 'employees': return r.uid ? 'u:' + r.uid : 'n:' + lower(r.name);
 		case 'timeoff': return [r.employee_id, r.type, r.start_date, r.end_date].join('|');
+		case 'timechange': return r.employee_id + '|' + r.clock_in + '|' + r.clock_out;
 		case 'punches': return r.employee_id + '|' + r.clock_in;
 		case 'tips': return [r.employee_id, r.date, r.cash, r.card, r.paid_out].join('|');
 		case 'adjustments': return [r.employee_id, r.type, r.date, r.hours].join('|');
@@ -39,6 +40,7 @@ const BLANK = {
 	holidays: { date: '', name: '', hours: 8, affects_ot: 0 },
 	punches: { employee_id: 0, job_id: 0, clock_in: 0, clock_out: null, note: '', out_note: '', photo: '', lat: 0, lng: 0, source: 'web', force_ot: 0, timeoff_id: 0, created_by: '', edited: 0, edit_reason: '' },
 	timeoff: { employee_id: 0, type: 'vacation', start_date: '', end_date: '', hours_per_day: 8, hours_total: 0, status: 'pending', note: '', decided_by: '', decided_at: 0, created: 0 },
+	timechange: { employee_id: 0, punch_id: 0, clock_in: 0, clock_out: 0, orig_in: 0, orig_out: 0, reason: '', status: 'pending', decided_by: '', decided_at: 0, created: 0 },
 	tips: { employee_id: 0, date: '', cash: 0, card: 0, paid_out: 0, note: '' }, adjustments: { employee_id: 0, type: 'vacation', date: '', hours: 0, note: '' },
 	messages: { employee_id: 0, text: '', active: 1 }, audit: { ts: 0, actor: '', action: '', employee_id: 0, detail: '' },
 };

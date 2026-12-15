@@ -59,7 +59,7 @@ function createDesktop({ db, dataDir, secrets, version, fetchImpl }) {
 	}
 
 	const describe = op => {
-		if (op.t === 'decide') return `${op.approve ? 'Approve' : 'Deny'} time off #${op.id}`;
+		if (op.t === 'decide') return `${op.approve ? 'Approve' : 'Deny'} ${op.e === 'timechange' ? 'time change' : 'time off'} #${op.id}`;
 		if (op.t === 'settings') return 'Change settings';
 		const d = op.d || {};
 		const what = d.name || d.text || (d.clock_in ? 'punch ' + new Date(d.clock_in * 1000).toISOString().slice(0, 16).replace('T', ' ') : '') || d.date || (op.id ? '#' + op.id : '');

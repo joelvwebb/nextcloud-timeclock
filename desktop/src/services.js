@@ -72,13 +72,78 @@ function overview(db, emp) {
 	const recent = db.all('punches', p => p.employee_id === emp.id).sort((a, b) => b.clock_in - a.clock_in).slice(0, 8)
 		.map(p => ({ in: U.fmt(p.clock_in, zone), out: p.clock_out ? U.fmt(p.clock_out, zone) : '', job: jobName(db, p.job_id), source: p.source, note: p.note }));
 	const timeoff = db.all('timeoff', r => r.employee_id === emp.id).sort((a, b) => b.id - a.id).slice(0, 15);
+	const describe = r => Object.assign({}, r, { in: U.fmt(r.clock_in, zone), out: U.fmt(r.clock_out, zone), was_in: r.orig_in ? U.fmt(r.orig_in, zone) : '', was_out: r.orig_out ? U.fmt(r.orig_out, zone) : '' });
+	const timechanges = db.all('timechange', r => r.employee_id === emp.id).sort((a, b) => b.id - a.id).slice(0, 15).map(describe);
+	const punches = db.all('punches', p => p.employee_id === emp.id && p.source !== 'timeoff').sort((a, b) => b.clock_in - a.clock_in).slice(0, 15)
+		.map(p => ({ id: p.id, in: U.fmt(p.clock_in, zone), out: p.clock_out ? U.fmt(p.clock_out, zone) : '', date: U.fmt(p.clock_in, zone, 'Y-m-d'), start: U.fmt(p.clock_in, zone, 'H:i'), end: p.clock_out ? U.fmt(p.clock_out, zone, 'H:i') : '' }));
 	return {
 		employee: { id: emp.id, name: emp.name, job_id: emp.job_id },
 		open: open ? { id: open.id, since: open.clock_in, job: jobName(db, open.job_id), job_id: open.job_id } : null,
 		week: week.totals, balances: calc.balances(db, emp), messages: messagesFor(db, emp.id),
 		jobs: db.all('jobs', j => j.active).sort((a, b) => a.name.localeCompare(b.name)).map(j => ({ id: j.id, name: ((j.code ? j.code + ' ' : '') + j.name).trim() })),
-		recent, timeoff, now: now(), today,
+		recent, timeoff, timechanges, punches, now: now(), today,
 	};
+}
+
+/* ------------------------- time change requests ------------------------- */
+
+function tcCheck(db, emp, inn, out, ignorePunch) {
+	if (out <= inn) throw new UserError('The end time must be after the start time.');
+	if (out - inn > 86400) throw new UserError('A single punch cannot be longer than 24 hours.');
+	if (inn > now() + 300 || out > now() + 300) throw new UserError('Times in the future cannot be requested.');
+	if (calc.isLocked(db, inn)) throw new UserError('That pay period is closed. Please ask a manager.', 403);
+	for (const p of db.all('punches', x => x.employee_id === emp.id)) {
+		if (p.id === ignorePunch) continue;
+		if (inn < (p.clock_out ?? Infinity) && out > p.clock_in) throw new UserError('This overlaps another punch (' + U.fmt(p.clock_in, calc.tz(db)) + ').');
+	}
+}
+
+function requestTimechange(db, emp, punchId, date, start, end, reason, actor) {
+	reason = String(reason || '').trim();
+	if (!reason) throw new UserError('Please explain why the time needs to change.');
+	const zone = calc.tz(db);
+	let orig = null;
+	if (punchId > 0) {
+		orig = db.one('punches', punchId);
+		if (!orig || orig.employee_id !== emp.id || orig.source === 'timeoff') throw new UserError('That punch cannot be corrected.');
+		if (calc.isLocked(db, orig.clock_in)) throw new UserError('That pay period is closed. Please ask a manager.', 403);
+	}
+	const hm = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '')); if (!m || +m[1] > 23 || +m[2] > 59) throw new UserError('Enter a valid date and times (HH:MM).'); return [+m[1], +m[2]]; };
+	if (!U.isYmd(date)) throw new UserError('Enter a valid date and times (HH:MM).');
+	const [h1, m1] = hm(start), [h2, m2] = hm(end);
+	const inn = U.localToTs(date, h1, m1, 0, zone);
+	let out = U.localToTs(date, h2, m2, 0, zone);
+	if (out <= inn) out += 86400; // overnight shift
+	tcCheck(db, emp, inn, out, orig ? orig.id : null);
+	const r = db.insert('timechange', { employee_id: emp.id, punch_id: orig ? orig.id : 0, clock_in: inn, clock_out: out, orig_in: orig ? orig.clock_in : 0, orig_out: orig ? (orig.clock_out || 0) : 0, reason: reason.slice(0, 250), status: 'pending', decided_by: '', decided_at: 0, created: now() });
+	audit(db, actor, 'timechange_request', emp.id, `#${r.id} ` + (orig ? `punch #${orig.id} → ` : 'add ') + U.fmt(inn, zone) + ' – ' + U.fmt(out, zone) + ': ' + reason);
+	return r;
+}
+
+function decideTimechange(db, id, approve, actor) {
+	const r = db.one('timechange', id);
+	if (!r || r.status !== 'pending') throw new UserError('Request not found or already decided.', 404);
+	const emp = db.one('employees', r.employee_id);
+	if (approve) {
+		const orig = r.punch_id ? db.one('punches', r.punch_id) : null;
+		if (r.punch_id && !orig) throw new UserError('The punch no longer exists. Deny this request.');
+		tcCheck(db, emp, r.clock_in, r.clock_out, orig ? orig.id : null);
+		const why = 'Employee request: ' + r.reason;
+		// the server re-applies the change when it receives the 'decide' op, so these are local-only
+		if (orig) db.update('punches', orig.id, { clock_in: r.clock_in, clock_out: r.clock_out, edited: 1, edit_reason: why }, { noSync: true });
+		else db.insert('punches', { employee_id: r.employee_id, job_id: emp.job_id || 0, clock_in: r.clock_in, clock_out: r.clock_out, note: 'Time change request', out_note: '', photo: '', lat: 0, lng: 0, source: 'correction', force_ot: 0, timeoff_id: 0, created_by: actor, edited: 1, edit_reason: why }, { noSync: true });
+	}
+	db.update('timechange', id, { status: approve ? 'approved' : 'denied', decided_by: actor, decided_at: now() }, { noSync: true });
+	db.record({ t: 'decide', e: 'timechange', id, approve: !!approve });
+	audit(db, actor, approve ? 'timechange_approve' : 'timechange_deny', r.employee_id, '#' + id);
+	return db.one('timechange', id);
+}
+
+function cancelTimechange(db, id, actor) {
+	const r = db.one('timechange', id);
+	if (!r) return;
+	db.remove('timechange', id);
+	audit(db, actor, 'timechange_cancel', r.employee_id, `#${id} ${r.status}`);
 }
 
 /* ------------------------------ time off ------------------------------ */
@@ -128,4 +193,4 @@ function cancelTimeoff(db, id, actor) {
 	audit(db, actor, 'timeoff_cancel', r.employee_id, `#${id} ${r.status}`);
 }
 
-module.exports = { TYPES, audit, jobName, messagesFor, clockIn, clockOut, switchJob, overview, requestTimeoff, decideTimeoff, cancelTimeoff, leaveDates, now };
+module.exports = { requestTimechange, decideTimechange, cancelTimechange, TYPES, audit, jobName, messagesFor, clockIn, clockOut, switchJob, overview, requestTimeoff, decideTimeoff, cancelTimeoff, leaveDates, now };

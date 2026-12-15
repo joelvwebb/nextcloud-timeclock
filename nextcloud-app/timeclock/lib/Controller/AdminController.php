@@ -31,6 +31,11 @@ class AdminController extends BaseController {
 		parent::__construct($appName, $request, $userId, $access, $repo, $settings);
 	}
 
+	/** Every change to settings, master data, pay rules, backups and imports is recorded with the acting user. */
+	private function audit(string $action, string $detail, int $empId = 0): void {
+		$this->repo->insert('audit', ['ts' => time(), 'actor' => (string)$this->userId, 'action' => $action, 'employee_id' => $empId, 'detail' => mb_substr($detail, 0, 1000)]);
+	}
+
 	private function entity(string $e): string {
 		if (!in_array($e, self::ENTITIES, true)) {
 			throw new UserError('Unknown entity', 404);
@@ -90,6 +95,7 @@ class AdminController extends BaseController {
 				$d += ['active' => 1, 'hire_date' => date('Y-m-d')];
 			}
 			$id = $this->repo->insert($entity, $d);
+			$this->audit('admin_create', "$entity #$id " . ($d['name'] ?? $d['date'] ?? ''), $entity === 'employees' ? $id : (int)($d['employee_id'] ?? 0));
 			return $this->repo->one($entity, $id);
 		});
 	}
@@ -107,6 +113,7 @@ class AdminController extends BaseController {
 				$d = $this->checkEmployee($d, $id);
 			}
 			$this->repo->update($entity, $id, $d);
+			$this->audit('admin_update', "$entity #$id fields: " . implode(', ', array_diff(array_keys($d), ['pin', 'badge'])) . (isset($d['pin']) || isset($d['badge']) ? ', credentials' : ''), $entity === 'employees' ? $id : 0);
 			return $this->repo->one($entity, $id);
 		});
 	}
@@ -123,6 +130,7 @@ class AdminController extends BaseController {
 			if ($entity === 'employees') {
 				$this->repo->deleteWhere('leave_rules', 'employee_id', $id);
 			}
+			$this->audit('admin_delete', "$entity #$id", $entity === 'employees' ? $id : 0);
 			return ['ok' => true];
 		});
 	}
@@ -168,6 +176,7 @@ class AdminController extends BaseController {
 				LeaveLedger::validateRule($r);
 				$this->data->saveRule($id, $t, $r);
 			}
+			$this->audit('admin_update', 'leave rules', $id);
 			return ['ok' => true];
 		});
 	}
@@ -203,7 +212,14 @@ class AdminController extends BaseController {
 	public function saveSettings(): DataResponse {
 		return $this->guard(function () {
 			$this->needAdmin();
+			$before = $this->settings->get();
 			$this->settings->save($this->request->getParams());
+			$after = $this->settings->get();
+			$changed = array_keys(array_filter($after, fn ($v, $k) => ($before[$k] ?? null) !== $v && $k !== 'kiosk_token', ARRAY_FILTER_USE_BOTH));
+			if ($before['kiosk_token'] !== $after['kiosk_token']) {
+				$changed[] = 'kiosk_token (regenerated)';
+			}
+			$this->audit('admin_settings', $changed ? implode(', ', $changed) : 'saved, no changes');
 			return $this->settings->forClient(true);
 		});
 	}
@@ -212,6 +228,7 @@ class AdminController extends BaseController {
 	public function export(): DataResponse {
 		return $this->guard(function () {
 			$this->needAdmin();
+			$this->audit('data_export', 'full database export');
 			return $this->data->export();
 		});
 	}
@@ -223,7 +240,9 @@ class AdminController extends BaseController {
 			if (!in_array($mode, ['merge', 'replace'], true)) {
 				throw new UserError('Invalid mode');
 			}
-			return $this->data->import($data, $mode);
+			$res = $this->data->import($data, $mode);
+			$this->audit('data_import', "database import ($mode)");
+			return $res;
 		});
 	}
 
@@ -231,7 +250,9 @@ class AdminController extends BaseController {
 	public function importRows(string $entity = '', array $rows = []): DataResponse {
 		return $this->guard(function () use ($entity, $rows) {
 			$this->needAdmin();
-			return $this->data->importRows($entity, $rows);
+			$res = $this->data->importRows($entity, $rows);
+			$this->audit('data_import', "CSV import: $entity (" . count($rows) . ' rows)');
+			return $res;
 		});
 	}
 }

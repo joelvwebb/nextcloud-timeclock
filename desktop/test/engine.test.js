@@ -49,24 +49,24 @@ function fresh(file = 'a.json') {
 		await ok('POST', '/apps/timeclock/api/entity/jobs', { name: 'Kitchen', code: 'K1' });
 		const e = await ok('POST', '/apps/timeclock/api/entity/employees', { name: 'Ann', pin: '1234', hourly_rate: 20 });
 		assert.strictEqual(e.pin, '1234');
-		assert.strictEqual((await call('POST', '/station/local/login', { pin: '9999' })).status, 403);
-		let v = await ok('POST', '/station/local/punch', { pin: '1234', job_id: 1 });
+		assert.strictEqual((await call('POST', '/station/local/login', { employee_id: 1, pin: '9999' })).status, 403);
+		let v = await ok('POST', '/station/local/punch', { employee_id: 1, pin: '1234', job_id: 1 });
 		assert.strictEqual(v.did, 'in'); assert.ok(v.open);
-		await ok('POST', '/station/local/punch', { pin: '1234', action: 'switch', job_id: 2 });
+		await ok('POST', '/station/local/punch', { employee_id: 1, pin: '1234', action: 'switch', job_id: 2 });
 		assert.strictEqual(db.all('punches').length, 2);
-		v = await ok('POST', '/station/local/punch', { pin: '1234' });
+		v = await ok('POST', '/station/local/punch', { employee_id: 1, pin: '1234' });
 		assert.strictEqual(v.did, 'out');
 		assert.ok(db.all('audit').length >= 4);
-		assert.strictEqual((await call('POST', '/station/local/punch', { pin: '1234', action: 'out' })).status, 400); // not clocked in
+		assert.strictEqual((await call('POST', '/station/local/punch', { employee_id: 1, pin: '1234', action: 'out' })).status, 400); // not clocked in
 	});
 
 	await test('PIN brute force is throttled', async () => {
 		const { call } = fresh();
 		await call('POST', '/apps/timeclock/api/entity/employees', { name: 'Bo', pin: '5555' });
 		let last;
-		for (let i = 0; i < 8; i++) last = await call('POST', '/station/local/login', { pin: '000' + i });
+		for (let i = 0; i < 8; i++) last = await call('POST', '/station/local/login', { employee_id: 1, pin: '000' + i });
 		assert.strictEqual(last.status, 429);
-		assert.strictEqual((await call('POST', '/station/local/login', { pin: '5555' })).status, 429);
+		assert.strictEqual((await call('POST', '/station/local/login', { employee_id: 1, pin: '5555' })).status, 429);
 	});
 
 	await test('duplicate PIN/badge rejected, PIN must be digits', async () => {
@@ -84,9 +84,9 @@ function fresh(file = 'a.json') {
 		const mon = (d, step = -1) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + step * 7); while (x.getUTCDay() !== 1) x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };
 		const start = mon(today);
 		await ok('POST', '/apps/timeclock/api/entity/adjustments', { employee_id: e.id, type: 'vacation', date: '2026-01-01', hours: 100 });
-		const tooBig = await call('POST', '/station/local/timeoff', { pin: '2222', type: 'vacation', start_date: start, end_date: start, hours_per_day: 5000 });
+		const tooBig = await call('POST', '/station/local/timeoff', { employee_id: e.id, pin: '2222', type: 'vacation', start_date: start, end_date: start, hours_per_day: 5000 });
 		assert.strictEqual(tooBig.status, 400);
-		await ok('POST', '/station/local/timeoff', { pin: '2222', type: 'vacation', start_date: start, end_date: start, hours_per_day: 8 });
+		await ok('POST', '/station/local/timeoff', { employee_id: e.id, pin: '2222', type: 'vacation', start_date: start, end_date: start, hours_per_day: 8 });
 		const req = db.all('timeoff')[0];
 		assert.strictEqual(req.status, 'pending');
 		await ok('POST', `/apps/timeclock/api/timeoff/${req.id}/decide`, { approve: true });
@@ -97,11 +97,11 @@ function fresh(file = 'a.json') {
 		assert.ok(rep.rows.some(r => r.type === 'Vacation' && r.used >= 8));
 		// leave booked for the future is "scheduled" and blocks over-booking
 		const fut = mon(today, 1);
-		await ok('POST', '/station/local/timeoff', { pin: '2222', type: 'vacation', start_date: fut, end_date: fut, hours_per_day: 8 });
+		await ok('POST', '/station/local/timeoff', { employee_id: e.id, pin: '2222', type: 'vacation', start_date: fut, end_date: fut, hours_per_day: 8 });
 		await ok('POST', `/apps/timeclock/api/timeoff/${db.all('timeoff').find(r => r.start_date === fut).id}/decide`, { approve: true });
 		const bal = (await ok('GET', `/apps/timeclock/api/timeoff?employee_id=${e.id}`)).balances;
 		assert.strictEqual(bal.types.vacation.scheduled, 8);
-		const huge = await call('POST', '/station/local/timeoff', { pin: '2222', type: 'vacation', start_date: mon(today, 2), end_date: mon(today, 2), hours_per_day: bal.types.vacation.balance - 7 });
+		const huge = await call('POST', '/station/local/timeoff', { employee_id: e.id, pin: '2222', type: 'vacation', start_date: mon(today, 2), end_date: mon(today, 2), hours_per_day: bal.types.vacation.balance - 7 });
 		assert.strictEqual(huge.status, 400); // would exceed balance once the scheduled 8 h is counted
 		await ok('DELETE', `/apps/timeclock/api/timeoff/${req.id}`);
 		assert.strictEqual(db.all('punches').filter(p => p.source === 'timeoff').length, 1); // the future booking remains
@@ -125,10 +125,10 @@ function fresh(file = 'a.json') {
 		// request + approve personal & jury duty on a past weekday
 		const x = new Date(); x.setUTCDate(x.getUTCDate() - 21); while (x.getUTCDay() !== 2) x.setUTCDate(x.getUTCDate() + 1);
 		const d1 = x.toISOString().slice(0, 10); x.setUTCDate(x.getUTCDate() + 1); const d2 = x.toISOString().slice(0, 10);
-		await ok('POST', '/station/local/timeoff', { pin: '9191', type: 'personal', start_date: d1, end_date: d1, hours_per_day: 8 });
-		await ok('POST', '/station/local/timeoff', { pin: '9191', type: 'jury', start_date: d2, end_date: d2, hours_per_day: 8 });
+		await ok('POST', '/station/local/timeoff', { employee_id: e.id, pin: '9191', type: 'personal', start_date: d1, end_date: d1, hours_per_day: 8 });
+		await ok('POST', '/station/local/timeoff', { employee_id: e.id, pin: '9191', type: 'jury', start_date: d2, end_date: d2, hours_per_day: 8 });
 		const [r1, r2] = db.all('timeoff');
-		const over = await call('POST', '/station/local/timeoff', { pin: '9191', type: 'comp', start_date: d1, end_date: d1, hours_per_day: 8 });
+		const over = await call('POST', '/station/local/timeoff', { employee_id: e.id, pin: '9191', type: 'comp', start_date: d1, end_date: d1, hours_per_day: 8 });
 		assert.strictEqual(over.status, 400); // only 6 h of comp time
 		await ok('POST', `/apps/timeclock/api/timeoff/${r1.id}/decide`, { approve: true }); await ok('POST', `/apps/timeclock/api/timeoff/${r2.id}/decide`, { approve: true });
 		const a = (await ok('GET', `/apps/timeclock/api/timeoff?employee_id=${e.id}`)).balances;
@@ -150,17 +150,53 @@ function fresh(file = 'a.json') {
 		assert.deepStrictEqual([vol.volunteer, vol.hourly_rate, vol.salaried, vol.weekly_salary], [1, 0, 0, 0]);
 		const bad = await call('POST', '/apps/timeclock/api/entity/employees', { name: 'Ex', pin: '2468', hourly_rate: 20, ot_exempt: 1 });
 		assert.strictEqual(bad.status, 400);
-		const t = await call('POST', '/station/local/timeoff', { pin: '1357', type: 'vacation', start_date: '2026-12-14', end_date: '2026-12-14', hours_per_day: 8 });
+		const t = await call('POST', '/station/local/timeoff', { employee_id: vol.id, pin: '1357', type: 'vacation', start_date: '2026-12-14', end_date: '2026-12-14', hours_per_day: 8 });
 		assert.strictEqual(t.status, 400);
 		await ok('PUT', `/apps/timeclock/api/employees/${vol.id}/leave`, { rules: [{ type: 'vacation', method: 'annual', annual: 365 }] });
 		const b = (await ok('GET', `/apps/timeclock/api/timeoff?balance_for=${vol.id}`)).balances;
 		assert.strictEqual(b.types.vacation.balance, 0);
-		await ok('POST', '/station/local/login', { pin: '1357' });
+		await ok('POST', '/station/local/login', { employee_id: vol.id, pin: '1357' });
 		const sal = await ok('POST', '/apps/timeclock/api/entity/employees', { name: 'Sal', pin: '8642', salaried: 1, ot_exempt: 0, weekly_salary: 700, hire_date: '2026-01-01' });
 		assert.strictEqual(sal.ot_exempt, 0);
 		const rep = await ok('GET', '/apps/timeclock/api/report/payperiod?from=2026-12-14&to=2026-12-20');
 		const cls = Object.fromEntries(rep.rows.map(r => [r.employee, r.class]));
 		assert.deepStrictEqual(cls, { Sal: 'Salary · non-exempt', Vera: 'Volunteer (unpaid)' });
+	});
+
+	await test('station: name list is always shown, a PIN alone is refused, time change requests are approved by a manager', async () => {
+		const { ok, call, db } = fresh();
+		const ann = await ok('POST', '/apps/timeclock/api/entity/employees', { name: 'Ann', pin: '1234', badge: 'B-77', hourly_rate: 20 });
+		const ben = await ok('POST', '/apps/timeclock/api/entity/employees', { name: 'Ben', pin: '4321', hourly_rate: 20 });
+		const cfg = await ok('GET', '/station/local/config');
+		assert.deepStrictEqual(cfg.employees.map(x => x.name), ['Ann', 'Ben']); assert.strictEqual(cfg.list, true);
+		assert.strictEqual((await call('POST', '/station/local/login', { pin: '1234' })).status, 403);               // PIN alone: no
+		assert.strictEqual((await call('POST', '/station/local/login', { employee_id: ben.id, pin: '1234' })).status, 403); // someone else's PIN: no
+		await ok('POST', '/station/local/login', { employee_id: ann.id, pin: '1234' });
+		await ok('POST', '/station/local/login', { pin: 'B-77' });                                                    // badge reader, no name needed
+		const v = await ok('POST', '/station/local/punch', { employee_id: ann.id, pin: '1234' });                     // one tap, no form
+		assert.strictEqual(v.did, 'in');
+		// missed punch yesterday: request, then approve
+		const day = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+		const bad = await call('POST', '/station/local/timechange', { employee_id: ben.id, pin: '4321', date: day, start: '09:00', end: '17:00', reason: '' });
+		assert.strictEqual(bad.status, 400);
+		await ok('POST', '/station/local/timechange', { employee_id: ben.id, pin: '4321', date: day, start: '09:00', end: '17:30', reason: 'Forgot to punch' });
+		const req = db.all('timechange')[0];
+		assert.strictEqual(req.status, 'pending');
+		assert.strictEqual(db.all('punches').filter(p => p.employee_id === ben.id).length, 0);                       // nothing changes before approval
+		const list = await ok('GET', '/apps/timeclock/api/timechange');
+		assert.strictEqual(list.requests[0].employee, 'Ben');
+		await ok('POST', `/apps/timeclock/api/timechange/${req.id}/decide`, { approve: true });
+		const added = db.all('punches').filter(p => p.employee_id === ben.id);
+		assert.strictEqual(added.length, 1); assert.strictEqual(added[0].clock_out - added[0].clock_in, 8.5 * 3600); assert.strictEqual(added[0].edited, 1);
+		// correct an existing punch, overlapping punches are refused
+		const p = added[0];
+		await ok('POST', '/station/local/timechange', { employee_id: ben.id, pin: '4321', punch_id: p.id, date: day, start: '09:00', end: '16:00', reason: 'Left early' });
+		const over = await call('POST', '/station/local/timechange', { employee_id: ben.id, pin: '4321', date: day, start: '10:00', end: '11:00', reason: 'x' });
+		assert.strictEqual(over.status, 400);
+		const req2 = db.all('timechange').find(r => r.punch_id === p.id);
+		await ok('POST', `/apps/timeclock/api/timechange/${req2.id}/decide`, { approve: false });
+		assert.strictEqual(db.one('punches', p.id).clock_out - db.one('punches', p.id).clock_in, 8.5 * 3600);       // denied: unchanged
+		assert.ok(db.all('audit').some(a => a.action === 'timechange_approve'));
 	});
 
 	await test('manager edits need a reason, overlap and locks are enforced', async () => {
@@ -273,8 +309,8 @@ function fresh(file = 'a.json') {
 		online = false;
 		const e2 = (await call('POST', '/api/entity/employees', { name: 'Jon', pin: '3434' })).body;
 		assert.ok(e2.id < 0);
-		await call('POST', '/station/local/punch', { pin: '3434' });
-		await call('POST', '/station/local/punch', { pin: '3434' });
+		await call('POST', '/station/local/punch', { employee_id: e2.id, pin: '3434' });
+		await call('POST', '/station/local/punch', { employee_id: e2.id, pin: '3434' });
 		await call('PUT', `/api/entity/employees/${e2.id}`, { hourly_rate: 30 }); // folds into the pending insert
 		assert.ok(db.d.outbox.length >= 3);
 		await assert.rejects(() => desktop.syncNow(), /offline|reach/);

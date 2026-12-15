@@ -27,7 +27,17 @@ class Access {
 		if ($s['manager_group'] !== '' && $this->groups->isInGroup($uid, $s['manager_group'])) {
 			return 'manager';
 		}
-		return 'employee';
+		// Deny by default: ordinary Nextcloud users get NO access to the web app. They punch at the kiosk.
+		// Only members of the optional employee group may use the web clock for their own time.
+		if ($s['employee_group'] !== '' && $this->groups->isInGroup($uid, $s['employee_group'])) {
+			return 'employee';
+		}
+		return 'none';
+	}
+
+	/** May this user open the web app at all? */
+	public function hasAccess(?string $uid): bool {
+		return $this->role($uid) !== 'none';
 	}
 
 	public function isAdmin(?string $uid): bool {

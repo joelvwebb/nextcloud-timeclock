@@ -69,14 +69,15 @@ function createRouter({ db, desktop }) {
 
 	/* ---------------- public PIN station ---------------- */
 	function stationAuth(b) {
-		const s = db.settings, pin = String(b.pin || '').trim(), id = +b.employee_id || 0;
+		// staff pick their name and type their PIN; a badge code works for the chosen person or alone (card reader)
+		const pin = String(b.pin || '').trim(), id = +b.employee_id || 0;
 		throttle('pin');
 		let e = null;
-		if (id > 0 && s.kiosk_list) {
-			const c = db.one('employees', id);
-			if (c && c.active && (!s.kiosk_list_requires_pin || (c.pin && c.pin === pin))) e = c;
-		} else if (pin) {
-			e = db.find('employees', x => x.active && ((x.pin && x.pin === pin) || (x.badge && x.badge === pin)));
+		if (pin) {
+			if (id !== 0) { // offline-created employees have negative local ids
+				const c = db.one('employees', id);
+				if (c && c.active && ((c.pin && c.pin === pin) || (c.badge && c.badge === pin))) e = c;
+			} else e = db.find('employees', x => x.active && x.badge && x.badge === pin);
 		}
 		if (!e) { fail('pin'); throw new UserError('Invalid PIN.', 403); }
 		ok('pin');
@@ -90,8 +91,8 @@ function createRouter({ db, desktop }) {
 	add('GET', '/station/:t/config', () => {
 		const s = db.settings;
 		return {
-			title: s.kiosk_title, list: s.kiosk_list, employees: s.kiosk_list ? db.all('employees', e => e.active).sort((a, b) => a.name.localeCompare(b.name)).map(e => ({ id: e.id, name: e.name })) : [],
-			list_requires_pin: s.kiosk_list_requires_pin, capture_photo: s.capture_photo, require_photo: s.require_photo, capture_geo: s.capture_geo, require_note: s.require_note,
+			title: s.kiosk_title, list: true, employees: db.all('employees', e => e.active).sort((a, b) => a.name.localeCompare(b.name)).map(e => ({ id: e.id, name: e.name })),
+			allow_timechange: s.kiosk_allow_timechange, capture_photo: s.capture_photo, require_photo: s.require_photo, capture_geo: s.capture_geo, require_note: s.require_note,
 			allow_timeoff: s.kiosk_allow_timeoff, allow_tips: s.kiosk_allow_tips, show_hours: s.kiosk_show_hours, now: now(), timezone: s.timezone || calc.tz(db),
 		};
 	}, { public: true });
@@ -111,6 +112,18 @@ function createRouter({ db, desktop }) {
 		if (!db.settings.kiosk_allow_timeoff) throw new UserError('Time off requests are not available here.');
 		const e = stationAuth(b);
 		svc.requestTimeoff(db, e, b.type || 'vacation', b.start_date, b.end_date || b.start_date, +b.hours_per_day || 8, b.note, 'station:' + e.name);
+		return stationView(e);
+	}, { public: true });
+	add('POST', '/station/:t/timechange', (q, b) => {
+		if (!db.settings.kiosk_allow_timechange) throw new UserError('Time change requests are not available here.');
+		const e = stationAuth(b);
+		svc.requestTimechange(db, e, +b.punch_id || 0, b.date, b.start, b.end, b.reason, 'station:' + e.name);
+		return stationView(e);
+	}, { public: true });
+	add('POST', '/station/:t/timechange/cancel', (q, b) => {
+		const e = stationAuth(b), r = db.one('timechange', +b.id);
+		if (!r || r.employee_id !== e.id || r.status !== 'pending') throw new UserError('Only your own pending requests can be cancelled.');
+		svc.cancelTimechange(db, r.id, 'station:' + e.name);
 		return stationView(e);
 	}, { public: true });
 	add('POST', '/station/:t/timeoff/cancel', (q, b) => {
@@ -190,6 +203,13 @@ function createRouter({ db, desktop }) {
 		rows = rows.map(r => Object.assign({}, r, { employee: names[r.employee_id] || '?' }));
 		return { requests: rows, balances: (q.balance_for || q.employee_id) ? calc.balances(db, emp(q.balance_for || q.employee_id)) : null };
 	});
+	add('GET', '/api/timechange', q => {
+		const zone = calc.tz(db), names = {}; db.all('employees').forEach(e => { names[e.id] = e.name; });
+		return { requests: db.all('timechange', r => (!q.employee_id || r.employee_id === +q.employee_id) && (!q.status || r.status === q.status)).sort((a, b) => b.id - a.id).slice(0, 300)
+			.map(r => Object.assign({}, r, { employee: names[r.employee_id] || '?', in: U.fmt(r.clock_in, zone), out: U.fmt(r.clock_out, zone), was_in: r.orig_in ? U.fmt(r.orig_in, zone) : '', was_out: r.orig_out ? U.fmt(r.orig_out, zone) : '' })) };
+	});
+	add('POST', '/api/timechange/:id/decide', (q, b) => svc.decideTimechange(db, +q.id, !!b.approve, ACTOR));
+	add('DELETE', '/api/timechange/:id', q => { svc.cancelTimechange(db, +q.id, ACTOR); return { ok: true }; });
 	add('POST', '/api/timeoff', (q, b) => svc.requestTimeoff(db, emp(b.employee_id), b.type, b.start_date, b.end_date || b.start_date, +b.hours_per_day || 8, b.note, ACTOR));
 	add('POST', '/api/timeoff/:id/decide', (q, b) => svc.decideTimeoff(db, +q.id, !!b.approve, ACTOR));
 	add('DELETE', '/api/timeoff/:id', q => { svc.cancelTimeoff(db, +q.id, ACTOR); return { ok: true }; });

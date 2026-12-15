@@ -4,11 +4,12 @@ const path = require('path');
 const { uuid } = require('./util');
 const { DEFAULTS } = require('./settings');
 
-const TABLES = ['departments', 'jobs', 'shifts', 'holidays', 'employees', 'leave_rules', 'timeoff', 'punches', 'tips', 'adjustments', 'messages', 'audit'];
+const TABLES = ['departments', 'jobs', 'shifts', 'holidays', 'employees', 'leave_rules', 'timeoff', 'punches', 'timechange', 'tips', 'adjustments', 'messages', 'audit'];
 const FK = {
 	employees: { department_id: 'departments', shift_id: 'shifts', job_id: 'jobs' },
 	leave_rules: { employee_id: 'employees' }, timeoff: { employee_id: 'employees' },
 	punches: { employee_id: 'employees', job_id: 'jobs', timeoff_id: 'timeoff' },
+	timechange: { employee_id: 'employees', punch_id: 'punches' },
 	tips: { employee_id: 'employees' }, adjustments: { employee_id: 'employees' },
 	messages: { employee_id: 'employees' }, audit: { employee_id: 'employees' },
 };
@@ -83,7 +84,7 @@ class Store {
 		if (op.t === 'delete' && op.id < 0) { // never reached the server: forget it
 			const k = ob.findIndex(o => o.t === 'insert' && o.e === op.e && o.lid === op.id);
 			if (k >= 0) {
-				this.d.outbox = ob.filter(o => !(o.e === op.e && (o.lid === op.id || o.id === op.id)) && !(o.t === 'decide' && op.e === 'timeoff' && o.id === op.id));
+				this.d.outbox = ob.filter(o => !(o.e === op.e && (o.lid === op.id || o.id === op.id)) && !(o.t === 'decide' && (o.e || 'timeoff') === op.e && o.id === op.id));
 				return;
 			}
 		}
@@ -141,7 +142,7 @@ class Store {
 			}
 			for (const op of this.d.outbox) {
 				if (op.e === t && m[op.id] !== undefined) op.id = m[op.id];
-				if (op.t === 'decide' && t === 'timeoff' && m[op.id] !== undefined) op.id = m[op.id];
+				if (op.t === 'decide' && t === (op.e || 'timeoff') && m[op.id] !== undefined) op.id = m[op.id];
 				for (const [col, ref] of Object.entries(FK[op.e] || {})) if (ref === t && op.d && m[op.d[col]] !== undefined) op.d[col] = m[op.d[col]];
 			}
 		}

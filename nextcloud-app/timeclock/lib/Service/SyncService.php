@@ -16,6 +16,7 @@ class SyncService {
 		'leave_rules' => ['employee_id' => 'employees'],
 		'timeoff' => ['employee_id' => 'employees'],
 		'punches' => ['employee_id' => 'employees', 'job_id' => 'jobs', 'timeoff_id' => 'timeoff'],
+		'timechange' => ['employee_id' => 'employees', 'punch_id' => 'punches'],
 		'tips' => ['employee_id' => 'employees'],
 		'adjustments' => ['employee_id' => 'employees'],
 		'messages' => ['employee_id' => 'employees'],
@@ -26,6 +27,7 @@ class SyncService {
 		private Repo $repo,
 		private SettingsService $settings,
 		private TimeOffService $timeoff,
+		private TimeChangeService $timechange,
 	) {
 	}
 
@@ -82,6 +84,10 @@ class SyncService {
 			return [];
 		}
 		if ($t === 'decide') {
+			if (($op['e'] ?? 'timeoff') === 'timechange') {
+				$this->timechange->decide($this->resolve((int)$op['id'], 'timechange', $map), !empty($op['approve']), $actor);
+				return [];
+			}
 			$id = $this->resolve((int)$op['id'], 'timeoff', $map);
 			$this->timeoff->decide($id, !empty($op['approve']), $actor);
 			return [];

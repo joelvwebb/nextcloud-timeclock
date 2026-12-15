@@ -152,6 +152,13 @@ class ClockService {
 		}
 	}
 
+	public function describeTimechanges(array $rows): array {
+		return array_map(fn ($r) => $r + [
+			'in' => $this->calc->fmt($r['clock_in']), 'out' => $this->calc->fmt($r['clock_out']),
+			'was_in' => $r['orig_in'] ? $this->calc->fmt($r['orig_in']) : '', 'was_out' => $r['orig_out'] ? $this->calc->fmt($r['orig_out']) : '',
+		], $rows);
+	}
+
 	/** Everything an employee screen needs (used by web app and the PIN station). */
 	public function overview(array $emp): array {
 		$s = $this->settings->get();
@@ -166,6 +173,11 @@ class ClockService {
 			];
 		}
 		$timeoff = $this->repo->all('timeoff', [['employee_id', '=', $emp['id']]], 'id', true, 15);
+		$timechanges = $this->describeTimechanges($this->repo->all('timechange', [['employee_id', '=', $emp['id']]], 'id', true, 15));
+		$punchList = [];
+		foreach ($this->repo->all('punches', [['employee_id', '=', $emp['id']], ['source', '!=', 'timeoff']], 'clock_in', true, 15) as $p) {
+			$punchList[] = ['id' => $p['id'], 'in' => $this->calc->fmt($p['clock_in']), 'out' => $this->calc->fmt($p['clock_out']), 'date' => $this->calc->fmt($p['clock_in'], 'Y-m-d'), 'start' => $this->calc->fmt($p['clock_in'], 'H:i'), 'end' => $p['clock_out'] ? $this->calc->fmt($p['clock_out'], 'H:i') : ''];
+		}
 		return [
 			'employee' => ['id' => $emp['id'], 'name' => $emp['name'], 'job_id' => $emp['job_id']],
 			'open' => $open ? ['id' => $open['id'], 'since' => $open['clock_in'], 'job' => $this->jobName($open['job_id']), 'job_id' => $open['job_id']] : null,
@@ -175,6 +187,8 @@ class ClockService {
 			'jobs' => array_map(fn ($j) => ['id' => $j['id'], 'name' => trim(($j['code'] ? $j['code'] . ' ' : '') . $j['name'])], $this->repo->all('jobs', [['active', '=', 1]], 'name')),
 			'recent' => $recent,
 			'timeoff' => $timeoff,
+			'timechanges' => $timechanges,
+			'punches' => $punchList,
 			'now' => time(),
 			'today' => $today,
 		];

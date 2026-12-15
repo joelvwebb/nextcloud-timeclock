@@ -56,8 +56,9 @@ body:has(#tc-station) { background: var(--color-primary-element, #0082c9); }
 .tc-station .result { text-align: center; font-size: 20px; padding: 10px; border-radius: 10px; margin-bottom: 10px; }
 .tc-station .result.ok { background: var(--color-success); color: #fff; }
 .tc-station .result.err { background: var(--color-error); color: #fff; }
-.tc-station .namelist { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-height: 50vh; overflow: auto; margin-bottom: 10px; }
-.tc-station .namelist button { padding: 12px 6px; cursor: pointer; }
+.tc-station .namelist { display: grid; grid-template-columns: 1fr; gap: 6px; max-height: 38vh; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; margin-bottom: 10px; padding: 4px; border: 1px solid var(--color-border, #ddd); border-radius: 10px; }
+.tc-station .chosen { text-align: center; font-weight: 600; margin: 4px 0 8px; }
+.tc-station .namelist button { padding: 14px 10px; cursor: pointer; font-size: 18px; text-align: left; }
 .tc-station .namelist button.sel { background: var(--color-primary-element); color: var(--color-primary-element-text); }
 .tc-station label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; margin-bottom: 8px; color: var(--color-text-maxcontrast); }
 .tc-station input, .tc-station select, .tc-station textarea { width: 100%; box-sizing: border-box; margin: 0; }

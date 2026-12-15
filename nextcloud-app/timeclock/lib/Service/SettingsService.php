@@ -10,7 +10,8 @@ class SettingsService {
 		// general
 		'timezone' => '',
 		'week_start' => 1,
-		'auto_enroll' => true,
+		'auto_enroll' => false,
+		'employee_group' => '',
 		'admin_group' => '',
 		'manager_group' => '',
 		'employee_view_own' => true,
@@ -57,14 +58,13 @@ class SettingsService {
 		'kiosk_enabled' => false,
 		'kiosk_token' => '',
 		'kiosk_title' => 'Time Clock',
-		'kiosk_list' => false,
-		'kiosk_list_requires_pin' => true,
+		'kiosk_allow_timechange' => true,
 		'kiosk_allow_timeoff' => true,
 		'kiosk_allow_tips' => true,
 		'kiosk_show_hours' => true,
 	];
 
-	public const ADMIN_ONLY = ['kiosk_token', 'alert_email', 'admin_group', 'manager_group'];
+	public const ADMIN_ONLY = ['kiosk_token', 'alert_email', 'admin_group', 'manager_group', 'employee_group'];
 
 	private ?array $cache = null;
 

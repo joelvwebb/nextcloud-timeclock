@@ -11,12 +11,13 @@ use OCA\TimeClock\Db\Repo;
  * The JSON format is shared with the desktop app.
  */
 class DataService {
-	public const ORDER = ['departments', 'jobs', 'shifts', 'holidays', 'employees', 'leave_rules', 'timeoff', 'punches', 'tips', 'adjustments', 'messages', 'audit'];
+	public const ORDER = ['departments', 'jobs', 'shifts', 'holidays', 'employees', 'leave_rules', 'timeoff', 'punches', 'timechange', 'tips', 'adjustments', 'messages', 'audit'];
 	private const FK = [
 		'employees' => ['department_id' => 'departments', 'shift_id' => 'shifts', 'job_id' => 'jobs'],
 		'leave_rules' => ['employee_id' => 'employees'],
 		'timeoff' => ['employee_id' => 'employees'],
 		'punches' => ['employee_id' => 'employees', 'job_id' => 'jobs', 'timeoff_id' => 'timeoff'],
+		'timechange' => ['employee_id' => 'employees', 'punch_id' => 'punches'],
 		'tips' => ['employee_id' => 'employees'],
 		'adjustments' => ['employee_id' => 'employees'],
 		'messages' => ['employee_id' => 'employees'],
@@ -52,6 +53,7 @@ class DataService {
 			'employees' => ($r['uid'] ?? '') !== '' ? 'u:' . $r['uid'] : 'n:' . strtolower((string)$r['name']),
 			'leave_rules' => $r['employee_id'] . '|' . $r['type'],
 			'timeoff' => implode('|', [$r['employee_id'], $r['type'], $r['start_date'], $r['end_date']]),
+			'timechange' => $r['employee_id'] . '|' . $r['clock_in'] . '|' . $r['clock_out'],
 			'punches' => $r['employee_id'] . '|' . $r['clock_in'],
 			'tips' => implode('|', [$r['employee_id'], $r['date'], $r['cash'], $r['card'], $r['paid_out']]),
 			'adjustments' => implode('|', [$r['employee_id'], $r['type'], $r['date'], $r['hours']]),

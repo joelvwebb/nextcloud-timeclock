@@ -40,6 +40,8 @@ Time-off requests come from the PIN station or the web, are checked against bala
 requests create the punches so everything lands on timesheets and payroll (VAC / SICK / PERS / OTH).
 Details and the exact maths: [docs/PAY-AND-LEAVE-RULES.md](docs/PAY-AND-LEAVE-RULES.md).
 
+**Who can do what (Nextcloud):** only administrators, the manager group and an optional employee group reach the back office; everyone else uses the kiosk. See [docs/ACCESS-CONTROL.md](docs/ACCESS-CONTROL.md).
+
 ![Employee pay type](docs/screenshots/admin-employee-pay-type.png)
 
 ![Leave balances report](docs/screenshots/report-leave-balances.png)

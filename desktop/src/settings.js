@@ -9,7 +9,7 @@ const DEFAULTS = {
 	holiday_mult: 1.0, holiday_min_days: 0, min_paid_hours: 0.0, hours_per_day: 8.0, leave_year_start: '01-01',
 	leave_days: '1,2,3,4,5', leave_start_time: '09:00',
 	alert_email: '', alert_on_punch: false, alert_on_timeoff: true, alert_weekly_hours: 0.0,
-	kiosk_enabled: false, kiosk_token: '', kiosk_title: 'Time Clock', kiosk_list: false, kiosk_list_requires_pin: true,
+	kiosk_enabled: false, kiosk_token: '', kiosk_title: 'Time Clock', kiosk_allow_timechange: true,
 	kiosk_allow_timeoff: true, kiosk_allow_tips: true, kiosk_show_hours: true,
 };
 // PHP distinguishes int and float defaults; JS cannot, so list the integer ones.

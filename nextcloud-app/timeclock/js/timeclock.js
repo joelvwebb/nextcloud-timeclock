@@ -339,6 +339,16 @@
 						isMgr() && r.status === 'pending' ? [h('button', { class: 'primary small', onclick: decide(r, true) }, 'Approve'), ' ', h('button', { class: 'btn small danger', onclick: decide(r, false) }, 'Deny'), ' '] : null,
 						isMgr() || r.status === 'pending' ? h('button', { class: 'btn small', onclick: safe(async () => { if (!confirm('Cancel/delete this request' + (r.status === 'approved' ? ' and remove its time-off punches' : '') + '?')) return; await api('DELETE', '/timeoff/' + r.id); load(); }) }, 'Cancel') : null),
 				}));
+			// time-change requests (missed or wrong punches) – approve to add/correct the punch
+			const tc = await api('GET', '/timechange', {});
+			const decideTc = (r, approve) => safe(async () => { await api('POST', `/timechange/${r.id}/decide`, { approve }); toast(approve ? 'Approved – timesheet updated' : 'Denied'); load(); });
+			box.append(h('div', { class: 'card' }, h('h3', null, isMgr() ? 'Time change requests' : 'My time change requests'),
+				h('p', { class: 'muted' }, 'Staff request a missed or wrong punch from the PIN station. Nothing changes on the timesheet until you approve.'),
+				table([['employee', 'Employee'], ['change', 'Requested change'], ['reason', 'Reason'], ['status_el', 'Status']],
+					tc.requests.map(r => Object.assign({}, r, { status_el: h('span', { class: 'pill ' + r.status }, r.status), change: (r.punch_id ? `${r.was_in} – ${r.was_out || 'open'}  →  ` : 'Add: ') + `${r.in} – ${r.out}` })), {
+					actions: r => h('span', null,
+						isMgr() && r.status === 'pending' ? [h('button', { class: 'primary small', onclick: decideTc(r, true) }, 'Approve'), ' ', h('button', { class: 'btn small danger', onclick: decideTc(r, false) }, 'Deny'), ' '] : null,
+						isMgr() || r.status === 'pending' ? h('button', { class: 'btn small', onclick: safe(async () => { if (!confirm('Delete this request?')) return; await api('DELETE', '/timechange/' + r.id); load(); }) }, 'Delete') : null) })));
 		});
 		load();
 		return box;
@@ -502,7 +512,8 @@
 	const SETTINGS = [
 		['General', [['timezone', 'Time zone (e.g. America/New_York; blank = server default)', 'text'], ['week_start', 'Week starts on', 'select', [[0, 'Sunday'], [1, 'Monday'], [2, 'Tuesday'], [3, 'Wednesday'], [4, 'Thursday'], [5, 'Friday'], [6, 'Saturday']]],
 			['admin_group', 'Extra admin group (Nextcloud group id; NC admins are always admins)', 'text'], ['manager_group', 'Manager group (can edit times, approve requests, run reports)', 'text'],
-			['auto_enroll', 'Auto-create an employee record when a Nextcloud user opens the app', 'checkbox'], ['employee_view_own', 'Employees may view their own timesheets and reports', 'checkbox'],
+			['employee_group', 'Employee web-access group (optional: may use the web clock for their own time only). Everyone else can only use the kiosk.', 'text'],
+			['auto_enroll', 'Auto-create an employee record for users in the employee group when they open the app', 'checkbox'], ['employee_view_own', 'Employees may view their own timesheets and reports', 'checkbox'],
 			['idle_logout_minutes', 'Auto-lock this page after N idle minutes (0 = off)', 'number']]],
 		['Punching', [['require_note', 'Require a note when clocking in', 'checkbox'], ['capture_photo', 'Capture employee photo (webcam) at clock-in', 'checkbox'], ['require_photo', 'Require the photo', 'checkbox'],
 			['capture_geo', 'Record GPS location at punch', 'checkbox'], ['early_punch_minutes', 'Early punch restriction: minutes before shift start (0 = off)', 'number'],
@@ -519,8 +530,7 @@
 			['hours_per_day', 'Hours in a workday (converts leave hours to days)', 'number'], ['leave_year_start', 'Leave year starts (MM-DD)', 'text']]],
 		['Time off', [['leave_days', 'Days counted for time off (0=Sun … 6=Sat, comma-separated)', 'text'], ['leave_start_time', 'Time of day for generated time-off punches', 'time']]],
 		['Email alerts', [['alert_email', 'Send alerts to (comma-separated emails)', 'text'], ['alert_on_punch', 'Alert on every clock in/out', 'checkbox'], ['alert_on_timeoff', 'Alert on new time-off requests', 'checkbox'], ['alert_weekly_hours', 'Alert when weekly hours exceed (0 = off)', 'number']]],
-		['Public PIN station', [['kiosk_enabled', 'Enable the public PIN station page', 'checkbox'], ['kiosk_title', 'Page title', 'text'], ['kiosk_list', 'Show an employee name list (tap name instead of typing only a PIN)', 'checkbox'],
-			['kiosk_list_requires_pin', 'Require PIN even after picking a name (recommended)', 'checkbox'], ['kiosk_allow_timeoff', 'Allow time-off requests from the station', 'checkbox'],
+		['Public PIN station', [['kiosk_enabled', 'Enable the public PIN station page', 'checkbox'], ['kiosk_title', 'Page title', 'text'], ['kiosk_allow_timeoff', 'Allow time-off requests from the station', 'checkbox'], ['kiosk_allow_timechange', 'Allow time-change (missed / wrong punch) requests from the station', 'checkbox'],
 			['kiosk_allow_tips', 'Allow tip entry from the station', 'checkbox'], ['kiosk_show_hours', 'Show hours and balances at the station', 'checkbox']]],
 	];
 

@@ -10,6 +10,7 @@ use OCA\TimeClock\Service\LeaveLedger;
 use OCA\TimeClock\Service\PayCalc;
 use OCA\TimeClock\Service\ReportService;
 use OCA\TimeClock\Service\SettingsService;
+use OCA\TimeClock\Service\TimeChangeService;
 use OCA\TimeClock\Service\TimeOffService;
 use OCA\TimeClock\Service\UserError;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -26,6 +27,7 @@ class ApiController extends BaseController {
 		SettingsService $settings,
 		private ClockService $clock,
 		private TimeOffService $timeoff,
+		private TimeChangeService $timechange,
 		private PayCalc $calc,
 		private LeaveLedger $ledger,
 		private ReportService $reports,
@@ -265,6 +267,55 @@ class ApiController extends BaseController {
 				}
 			}
 			$this->timeoff->cancel($id, (string)$this->userId);
+			return ['ok' => true];
+		});
+	}
+
+	/** Time-change requests: managers see everyone's, staff only their own. */
+	#[NoAdminRequired]
+	public function timechanges(int $employee_id = 0, string $status = ''): DataResponse {
+		return $this->guard(function () use ($employee_id, $status) {
+			$where = [];
+			if ($employee_id || !$this->access->isManager($this->userId)) {
+				$where[] = ['employee_id', '=', $this->target($employee_id)['id']];
+			}
+			if ($status !== '') {
+				$where[] = ['status', '=', $status];
+			}
+			$names = [];
+			foreach ($this->repo->all('employees') as $e) {
+				$names[$e['id']] = $e['name'];
+			}
+			$rows = $this->timechange->describe($this->repo->all('timechange', $where, 'id', true, 300));
+			foreach ($rows as &$r) {
+				$r['employee'] = $names[$r['employee_id']] ?? '?';
+			}
+			return ['requests' => $rows];
+		});
+	}
+
+	#[NoAdminRequired]
+	public function decideTimechange(int $id, bool $approve = false): DataResponse {
+		return $this->guard(function () use ($id, $approve) {
+			$this->needManager();
+			return $this->timechange->decide($id, $approve, (string)$this->userId);
+		});
+	}
+
+	#[NoAdminRequired]
+	public function cancelTimechange(int $id): DataResponse {
+		return $this->guard(function () use ($id) {
+			$r = $this->repo->one('timechange', $id);
+			if (!$r) {
+				throw new UserError('Not found', 404);
+			}
+			if (!$this->access->isManager($this->userId)) {
+				$me = $this->target(0);
+				if ($r['employee_id'] !== $me['id'] || $r['status'] !== 'pending') {
+					throw new UserError('You can only cancel your own pending requests.', 403);
+				}
+			}
+			$this->timechange->cancel($id, (string)$this->userId);
 			return ['ok' => true];
 		});
 	}
