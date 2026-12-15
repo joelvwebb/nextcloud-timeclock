@@ -53,7 +53,8 @@ class Repo {
 	public function __construct(private IDBConnection $db) {
 	}
 
-	private function param(IQueryBuilder $qb, mixed $v): string {
+	/** Returns a placeholder string on Nextcloud <= 34 and an IParameter object on 35+; both work in expressions. */
+	private function param(IQueryBuilder $qb, mixed $v): mixed {
 		if ($v === null) {
 			return $qb->createNamedParameter(null, IQueryBuilder::PARAM_NULL);
 		}

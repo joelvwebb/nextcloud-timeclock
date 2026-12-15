@@ -1,4 +1,6 @@
 .tc { --tc-gap: 12px; color: var(--color-main-text); font-size: 14px; }
+/* Nextcloud's #content has a fixed height and hides overflow, so the app provides its own scrolling area. */
+#tc-scroll { width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; }
 #tc-root { padding: 12px 20px 60px; max-width: 1200px; margin: 0 auto; box-sizing: border-box; }
 .tc h2 { font-size: 20px; margin: 18px 0 10px; }
 .tc h3 { font-size: 16px; margin: 14px 0 8px; }

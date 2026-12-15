@@ -2,4 +2,4 @@
 \OCP\Util::addScript('timeclock', 'timeclock');
 \OCP\Util::addStyle('timeclock', 'style');
 ?>
-<div id="tc-root" class="tc"></div>
+<div id="tc-scroll"><div id="tc-root" class="tc"></div></div>

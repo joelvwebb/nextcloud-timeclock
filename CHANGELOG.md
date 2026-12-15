@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.2
+Fixes found running on a live Nextcloud 35.0.4 server:
+- Every data request failed with error 500 ("Could not load Time Clock"): on Nextcloud 35 the query builder returns a parameter object instead of a string, which `Repo::param()` rejected.
+- Setup page printed "[object HTMLDivElement],…" instead of the settings sections, hiding the PIN station checkbox and Save button.
+- Pages taller than the window could not scroll; the app now has its own scrolling area.
+- Tardy grace setting now says 0 = off.
+- Bump the version for every release: Nextcloud's script URLs only change with the version, so proxies such as Cloudflare otherwise keep serving the old JavaScript.
+
 ## 1.2.0
 - Kiosk (Nextcloud, desktop, Android): always a scrollable list of everyone; pick your name, enter your PIN (a PIN alone is no longer accepted; badge scans still are).
 - One-tap clock in/out; **time-change requests** (missed or wrong punch) with manager approval; time-off requests from the kiosk.

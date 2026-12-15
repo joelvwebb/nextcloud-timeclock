@@ -519,7 +519,7 @@
 			['idle_logout_minutes', 'Auto-lock this page after N idle minutes (0 = off)', 'number']]],
 		['Punching', [['require_note', 'Require a note when clocking in', 'checkbox'], ['capture_photo', 'Capture employee photo (webcam) at clock-in', 'checkbox'], ['require_photo', 'Require the photo', 'checkbox'],
 			['capture_geo', 'Record GPS location at punch', 'checkbox'], ['early_punch_minutes', 'Early punch restriction: minutes before shift start (0 = off)', 'number'],
-			['tardy_grace', 'Tardy grace period (minutes)', 'number'], ['missed_punch_hours', 'Flag open punches longer than (hours)', 'number']]],
+			['tardy_grace', 'Tardy grace period in minutes (0 = off: any late arrival counts as tardy)', 'number'], ['missed_punch_hours', 'Flag open punches longer than (hours)', 'number']]],
 		['Overtime, rounding & breaks', [['daily_ot1', 'Daily overtime after (hours, 0 = off)', 'number'], ['daily_ot2', 'Daily double-time after (hours, 0 = off)', 'number'], ['weekly_ot', 'Weekly overtime after (hours, 0 = off)', 'number'],
 			['seventh_day_ot', 'Seventh consecutive day overtime (8 h at OT, rest DT)', 'checkbox'], ['ot_mult', 'Overtime multiplier', 'number'], ['dt_mult', 'Double-time multiplier', 'number'],
 			['rounding_minutes', 'Round punches to nearest N minutes (0 = off)', 'number'], ['rounding_mode', 'Rounding mode', 'select', [['nearest', 'Nearest'], ['up', 'Up'], ['down', 'Down']]],
@@ -561,7 +561,7 @@
 				h('p', null, 'Open this on a tablet or shared computer at your site. Employees need only their PIN (or badge) – no Nextcloud login. Treat the link as a secret; regenerate it if it leaks.'),
 				h('p', null, h('a', { href: url, target: '_blank' }, url)), h('button', { class: 'btn', onclick: save(true) }, 'Regenerate link (old link stops working)'))
 				: h('div', { class: 'card' }, 'Tick "Enable the public PIN station page" below and save to get the station link.'),
-			sections, h('button', { class: 'primary', onclick: save(false) }, 'Save settings'),
+			...sections, h('button', { class: 'primary', onclick: save(false) }, 'Save settings'),
 			crud('departments', 'Departments', [['name', 'Name']], () => [{ key: 'name', label: 'Name' }]),
 			crud('jobs', 'Jobs / tasks', [['code', 'Code'], ['name', 'Name'], ['active', 'Active']], () => [{ key: 'code', label: 'Code' }, { key: 'name', label: 'Name' }, { key: 'active', label: 'Active', type: 'checkbox' }], { active: true }, 'Employees can punch in to a job and switch jobs during the day. Reports show job cost.'),
 			crud('shifts', 'Shifts', [['name', 'Name'], ['start_time', 'Start'], ['end_time', 'End'], ['pay_diff', 'Pay differential/h']], () => [{ key: 'name', label: 'Name' }, { key: 'start_time', label: 'Start', type: 'time' }, { key: 'end_time', label: 'End', type: 'time' }, { key: 'pay_diff', label: 'Shift pay differential ($/h)', type: 'number', step: '0.01' }], {}, 'Used for early-punch limits, tardy reports and shift pay loading.'),
