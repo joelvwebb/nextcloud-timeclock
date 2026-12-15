@@ -23,7 +23,7 @@ class Import extends Command {
 			->setDescription('Import a Time Clock backup / conversion file (JSON). Safe to repeat: existing rows are skipped.')
 			->addArgument('file', InputArgument::REQUIRED, 'Path to the JSON file')
 			->addOption('mode', null, InputOption::VALUE_REQUIRED, 'merge (default) adds what is missing; replace WIPES all Time Clock data first', 'merge')
-			->addOption('dry-run', null, InputOption::VALUE_NONE, 'Only check that the file can be read');
+			->addOption('dry-run', null, InputOption::VALUE_NONE, 'Show what would be added, without changing anything');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int {
@@ -44,20 +44,25 @@ class Import extends Command {
 		}
 		$counts = array_map('count', $data['tables'] ?? []);
 		$output->writeln('File holds: ' . json_encode(array_filter($counts)));
-		if ($input->getOption('dry-run')) {
-			return 0;
-		}
+		$dry = (bool)$input->getOption('dry-run');
 		try {
-			$rep = $this->data->import($data, $mode);
+			$rep = $this->data->import($data, $mode, $dry);
 		} catch (UserError $e) {
 			$output->writeln('<error>' . $e->getMessage() . '</error>');
 			return 1;
 		}
-		$this->repo->insert('audit', ['ts' => time(), 'actor' => 'occ', 'action' => 'data_import', 'employee_id' => 0, 'detail' => "occ timeclock:import $mode " . basename($file)]);
+		if ($dry) {
+			$output->writeln('DRY RUN - nothing was changed. Would add:');
+		} else {
+			$this->repo->insert('audit', ['ts' => time(), 'actor' => 'occ', 'action' => 'data_import', 'employee_id' => 0, 'detail' => "occ timeclock:import $mode " . basename($file)]);
+		}
 		foreach ($rep as $t => $r) {
 			if ($r['added'] || $r['skipped']) {
-				$output->writeln(sprintf('  %-12s added %6d   already present %6d', $t, $r['added'], $r['skipped']));
+				$output->writeln(sprintf('  %-12s %s %6d   already present %6d', $t, $dry ? 'would add' : 'added', $r['added'], $r['skipped']));
 			}
+		}
+		foreach ($rep['employees']['names'] ?? [] as $n) {
+			$output->writeln('    employee ' . ($dry ? 'to add' : 'added') . ': ' . $n);
 		}
 		$output->writeln('<info>Done.</info>');
 		return 0;

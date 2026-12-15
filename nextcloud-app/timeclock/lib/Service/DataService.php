@@ -62,26 +62,44 @@ class DataService {
 		};
 	}
 
-	/** @return array<string,array{added:int,skipped:int}> */
-	public function import(array $data, string $mode): array {
+	/** All keys a row is known by: employees match on their Nextcloud user id OR their name. */
+	private function keys(string $t, array $r): array {
+		if ($t !== 'employees') {
+			return [$this->naturalKey($t, $r)];
+		}
+		$k = ['n:' . strtolower(preg_replace('/\s+/', ' ', trim((string)$r['name'])))];
+		if (($r['uid'] ?? '') !== '') {
+			array_unshift($k, 'u:' . $r['uid']);
+		}
+		return $k;
+	}
+
+	/**
+	 * @param bool $simulate count what would be added without writing anything (dry run)
+	 * @return array<string,array{added:int,skipped:int,names?:list<string>}>
+	 */
+	public function import(array $data, string $mode, bool $simulate = false): array {
 		if (($data['app'] ?? '') !== 'timeclock' || !isset($data['tables']) || !is_array($data['tables'])) {
 			throw new UserError('This is not a Time Clock backup file.');
 		}
 		if (($data['format'] ?? 0) > 1) {
 			throw new UserError('This backup was made by a newer version.');
 		}
-		if ($mode === 'replace') {
+		if ($mode === 'replace' && !$simulate) {
 			foreach (array_reverse(self::ORDER) as $t) {
 				$this->repo->deleteAll($t);
 			}
 		}
 		$map = [];
 		$report = [];
+		$fake = 0;
 		foreach (self::ORDER as $t) {
 			$existing = [];
 			if ($mode !== 'replace') {
 				foreach ($this->repo->all($t) as $r) {
-					$existing[$this->naturalKey($t, $r)] = $r['id'];
+					foreach ($this->keys($t, $r) as $k) {
+						$existing[$k] ??= $r['id'];
+					}
 				}
 			}
 			$report[$t] = ['added' => 0, 'skipped' => 0];
@@ -93,19 +111,31 @@ class DataService {
 					}
 				}
 				$row = $this->repo->clean($t, $row);
-				$key = $this->naturalKey($t, $row + $this->blank($t));
-				if (isset($existing[$key])) {
-					$map[$t][$old] = $existing[$key];
+				$keys = $this->keys($t, $row + $this->blank($t));
+				$hit = null;
+				foreach ($keys as $k) {
+					if (isset($existing[$k])) {
+						$hit = $existing[$k];
+						break;
+					}
+				}
+				if ($hit !== null) {
+					$map[$t][$old] = $hit;
 					$report[$t]['skipped']++;
 					continue;
 				}
-				$id = $this->repo->insert($t, $row);
-				$existing[$key] = $id;
+				$id = $simulate ? --$fake : $this->repo->insert($t, $row);
+				if ($t === 'employees') {
+					$report[$t]['names'][] = (string)$row['name'];
+				}
+				foreach ($keys as $k) {
+					$existing[$k] = $id;
+				}
 				$map[$t][$old] = $id;
 				$report[$t]['added']++;
 			}
 		}
-		if (!empty($data['settings']) && is_array($data['settings']) && $mode === 'replace') {
+		if (!$simulate && !empty($data['settings']) && is_array($data['settings']) && $mode === 'replace') {
 			unset($data['settings']['kiosk_token']);
 			$this->settings->save($data['settings']);
 		}

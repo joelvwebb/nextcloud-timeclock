@@ -2,6 +2,7 @@
 
 ## 1.4.1
 - **People → Edit:** the Nextcloud user is now picked from a drop-down of the server's accounts (display name and user id; disabled accounts and accounts already linked to someone else are marked). Picking an account fills in a blank name and email. One account can no longer be linked to two people.
+- **Import (merge) is safer to repeat:** an employee already present is recognised by Nextcloud user id *or* name (case and extra spaces ignored), so re-importing after linking people to logins no longer duplicates them and their punches. `occ timeclock:import --dry-run` now shows exactly what would be added (with employee names) without changing anything.
 
 ## 1.4.0
 - **People tab:** search box, click any column to sort, and filters for status (active / inactive / everyone), department, shift, worker/pay type, FLSA status, Nextcloud login and PIN. More columns: email, shift, default job, FLSA, hire date. Every setup list (jobs, shifts, holidays, …) can now be searched and sorted.

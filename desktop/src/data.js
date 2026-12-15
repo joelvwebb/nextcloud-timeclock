@@ -16,6 +16,13 @@ function exportAll(db) {
 }
 
 const lower = v => String(v ?? '').toLowerCase();
+/* Employees match on their Nextcloud user id OR their name (same as the server). */
+function keysOf(t, r) {
+	if (t !== 'employees') return [naturalKey(t, r)];
+	const k = ['n:' + lower(String(r.name).trim().replace(/\s+/g, ' '))];
+	if (r.uid) k.unshift('u:' + r.uid);
+	return k;
+}
 function naturalKey(t, r) {
 	switch (t) {
 		case 'departments': case 'shifts': return lower(r.name);
@@ -57,17 +64,18 @@ function importAll(db, data, mode) {
 	const map = {}, report = {};
 	for (const t of TABLES) {
 		const existing = {};
-		if (mode !== 'replace') db.all(t).forEach(r => { existing[naturalKey(t, r)] = r.id; });
+		if (mode !== 'replace') db.all(t).forEach(r => { keysOf(t, r).forEach(k => { if (existing[k] === undefined) existing[k] = r.id; }); });
 		report[t] = { added: 0, skipped: 0 };
 		map[t] = {};
 		for (const raw of data.tables[t] || []) {
 			const old = +raw.id || 0;
 			const row = fill(t, raw);
 			for (const [col, ref] of Object.entries(FK[t] || {})) if (row[col]) row[col] = map[ref][row[col]] || 0;
-			const key = naturalKey(t, row);
-			if (existing[key] !== undefined) { map[t][old] = existing[key]; report[t].skipped++; continue; }
+			const keys = keysOf(t, row);
+			const hit = keys.map(k => existing[k]).find(v => v !== undefined);
+			if (hit !== undefined) { map[t][old] = hit; report[t].skipped++; continue; }
 			const inserted = db.insert(t, row);
-			existing[key] = inserted.id; map[t][old] = inserted.id; report[t].added++;
+			keys.forEach(k => { existing[k] = inserted.id; }); map[t][old] = inserted.id; report[t].added++;
 		}
 	}
 	if (mode === 'replace' && data.settings) {
