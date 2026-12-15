@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.4.3
+- **Setup → General (access):** administrator users and report-only users are picked from the server's active Nextcloud accounts (shown with their Time Clock name) instead of typing user ids; remove someone with ×. The admin, manager, report-only and employee groups are picked from a list of Nextcloud groups with member counts. Existing settings are kept (ids that no longer match an account are marked "not found"). The desktop app keeps plain text fields.
+
 ## 1.4.2
 - **Shared PINs:** several people may now use the same PIN (the station always asks for the name first, so each person still signs in as themselves). Badge / card codes stay unique, because a badge scan signs in without a name, and a PIN may not equal someone's badge code.
 - CSV imports that refer to an employee by PIN only match when exactly one person has that PIN (otherwise use the name).

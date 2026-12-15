@@ -59,6 +59,7 @@ return ['routes' => [
 	['name' => 'admin#leaveRules', 'url' => '/api/employees/{id}/leave', 'verb' => 'GET'],
 	['name' => 'admin#saveLeaveRules', 'url' => '/api/employees/{id}/leave', 'verb' => 'PUT'],
 	['name' => 'admin#ncUsers', 'url' => '/api/ncusers', 'verb' => 'GET'],
+	['name' => 'admin#ncGroups', 'url' => '/api/ncgroups', 'verb' => 'GET'],
 	['name' => 'admin#importUsers', 'url' => '/api/employees/import', 'verb' => 'POST'],
 	['name' => 'admin#getSettings', 'url' => '/api/settings', 'verb' => 'GET'],
 	['name' => 'admin#saveSettings', 'url' => '/api/settings', 'verb' => 'POST'],

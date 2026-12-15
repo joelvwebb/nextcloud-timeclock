@@ -12,6 +12,7 @@ use OCA\TimeClock\Service\UserError;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\IRequest;
+use OCP\IGroupManager;
 use OCP\IUserManager;
 
 class AdminController extends BaseController {
@@ -26,6 +27,7 @@ class AdminController extends BaseController {
 		Repo $repo,
 		SettingsService $settings,
 		private IUserManager $users,
+		private IGroupManager $groups,
 		private DataService $data,
 	) {
 		parent::__construct($appName, $request, $userId, $access, $repo, $settings);
@@ -198,6 +200,20 @@ class AdminController extends BaseController {
 			$out = [];
 			foreach ($this->users->search('') as $u) {
 				$out[] = ['uid' => $u->getUID(), 'name' => $u->getDisplayName(), 'email' => (string)$u->getEMailAddress(), 'enabled' => $u->isEnabled()];
+			}
+			usort($out, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
+			return $out;
+		});
+	}
+
+	/** Nextcloud groups, for the access settings (Setup → General). */
+	#[NoAdminRequired]
+	public function ncGroups(): DataResponse {
+		return $this->guard(function () {
+			$this->needAdmin();
+			$out = [];
+			foreach ($this->groups->search('') as $g) {
+				$out[] = ['gid' => $g->getGID(), 'name' => $g->getDisplayName(), 'count' => $g->count()];
 			}
 			usort($out, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
 			return $out;

@@ -664,9 +664,9 @@
 
 	const SETTINGS = [
 		['General', [['timezone', 'Time zone (e.g. America/New_York; blank = server default)', 'text'], ['week_start', 'Week starts on', 'select', [[0, 'Sunday'], [1, 'Monday'], [2, 'Tuesday'], [3, 'Wednesday'], [4, 'Thursday'], [5, 'Friday'], [6, 'Saturday']]],
-			['admin_users', 'Administrator users: Nextcloud user ids, comma separated (full access, same as a Nextcloud admin)', 'text'], ['report_users', 'Report-only users: Nextcloud user ids, comma separated (all reports and Who’s in; cannot edit anything)', 'text'], ['report_group', 'Report-only group (optional Nextcloud group id)', 'text'],
-			['admin_group', 'Extra admin group (Nextcloud group id; NC admins are always admins)', 'text'], ['manager_group', 'Manager group (can edit times, approve requests, run reports)', 'text'],
-			['employee_group', 'Employee web-access group (optional: may use the web clock for their own time only). Everyone else can only use the kiosk.', 'text'],
+			['admin_users', 'Administrator users (full access, same as a Nextcloud admin)', 'users'], ['report_users', 'Report-only users (all reports and Who’s in; cannot edit anything)', 'users'], ['report_group', 'Report-only group (optional)', 'group'],
+			['admin_group', 'Extra admin group (Nextcloud admins are always admins)', 'group'], ['manager_group', 'Manager group (can edit times, approve requests, run reports)', 'group'],
+			['employee_group', 'Employee web-access group (optional: may use the web clock for their own time only). Everyone else can only use the kiosk.', 'group'],
 			['auto_enroll', 'Auto-create an employee record for users in the employee group when they open the app', 'checkbox'], ['employee_view_own', 'Employees may view their own timesheets and reports', 'checkbox'],
 			['idle_logout_minutes', 'Auto-lock this page after N idle minutes (0 = off)', 'number'],
 			['hide_inactive', 'Hide inactive employees in pick lists, reports and Who’s in (the People tab can still show them with its Status filter; inactive people never appear on the PIN station)', 'checkbox']]],
@@ -696,9 +696,44 @@
 		const box = h('div');
 		const s = await api('GET', '/settings');
 		const inputs = {};
+		// Nextcloud accounts and groups for the access pickers (web app only; the desktop app keeps plain text fields)
+		let ncUsers = null, ncGroups = null;
+		if (!me.desktop) {
+			[ncUsers, ncGroups] = await Promise.all([api('GET', '/ncusers').catch(() => null), api('GET', '/ncgroups').catch(() => null)]);
+		}
+		const empOf = uid => (lookups.allEmployees || []).find(e => e.uid === uid);
+		const userPicker = (k, value) => {
+			const hidden = h('input', { type: 'hidden', value: value || '' });
+			const chips = h('div', { class: 'tc-chips' });
+			const add = h('select');
+			const ids = () => hidden.value.split(',').map(x => x.trim()).filter(Boolean);
+			const label = uid => { const u = ncUsers.find(x => x.uid === uid); return u ? (u.name !== uid ? `${u.name} (${uid})` : uid) : uid + ' (account not found)'; };
+			const draw = () => {
+				const cur = ids();
+				fill(chips, cur.length ? cur.map(uid => h('span', { class: 'tc-chip' }, label(uid),
+					h('button', { type: 'button', title: 'Remove', onclick: () => { hidden.value = ids().filter(x => x !== uid).join(','); draw(); } }, '×')))
+					: [h('span', { class: 'muted' }, 'nobody yet')]);
+				fill(add, [h('option', { value: '' }, '+ Add a person…')].concat(ncUsers.filter(u => u.enabled !== false && !cur.includes(u.uid))
+					.map(u => { const e = empOf(u.uid); return h('option', { value: u.uid }, `${u.name}${u.name !== u.uid ? ' (' + u.uid + ')' : ''}${e ? ' – ' + (e.active ? 'Time Clock: ' + e.name : 'inactive in Time Clock') : ''}`); })));
+				add.value = '';
+			};
+			add.addEventListener('change', () => { if (add.value) { hidden.value = ids().concat(add.value).join(','); draw(); } });
+			draw();
+			return { el: hidden, ui: h('div', { class: 'tc-picker' }, chips, add, hidden) };
+		};
+		const groupPicker = value => {
+			const list = ncGroups.slice();
+			if (value && !list.some(g => g.gid === value)) list.unshift({ gid: value, name: value + ' (group not found)', count: 0 });
+			const el = h('select', null, [h('option', { value: '' }, '— none —')].concat(list.map(g => h('option', { value: g.gid }, `${g.name}${g.name !== g.gid ? ' (' + g.gid + ')' : ''} – ${g.count} member${g.count === 1 ? '' : 's'}`))));
+			el.value = value || '';
+			return el;
+		};
 		const sections = SETTINGS.map(([title, fields]) => h('div', { class: 'card' }, h('h3', null, title), h('div', { class: 'grid' }, fields.map(([k, label, type, options]) => {
 			let el;
-			if (type === 'checkbox') el = h('input', { type: 'checkbox', checked: !!s[k] });
+			if (type === 'users' && ncUsers) { const p = userPicker(k, s[k]); inputs[k] = p.el; return h('label', null, label, p.ui); }
+			if (type === 'group' && ncGroups) el = groupPicker(s[k]);
+			else if (type === 'users' || type === 'group') el = h('input', { type: 'text', value: s[k] ?? '' });
+			else if (type === 'checkbox') el = h('input', { type: 'checkbox', checked: !!s[k] });
 			else if (type === 'select') el = h('select', { value: String(s[k]) }, options.map(([v, l]) => h('option', { value: String(v) }, l)));
 			else el = h('input', { type, step: type === 'number' ? 'any' : null, value: s[k] ?? '' });
 			inputs[k] = el;
