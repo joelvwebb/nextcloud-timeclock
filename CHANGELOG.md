@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.1
+- The word "null" no longer shows above the tabs (and on the Punches view and setup lists): empty parts are skipped instead of printed.
+
 ## 1.3.0
 - Version bump: named admin users, report-only role, MTS converter, Nextcloud 28–35.
 

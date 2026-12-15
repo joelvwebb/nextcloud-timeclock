@@ -29,6 +29,12 @@
 		return el;
 	}
 
+	/** replaceChildren that, like h(), flattens lists and skips null/false (the native one prints them as text). */
+	function fill(el, ...kids) {
+		el.replaceChildren(...kids.flat(Infinity).filter(k => k != null && k !== false).map(k => (k.nodeType ? k : document.createTextNode(k))));
+		return el;
+	}
+
 	async function api(method, path, data) {
 		let url = API + path;
 		const opt = { method, headers: { requesttoken: reqToken(), Accept: 'application/json' } };
@@ -285,7 +291,7 @@
 				hrs: fmtH(((p.clock_out || Date.now() / 1000) - p.clock_in) / 3600),
 				flags: [p.force_ot ? 'forced OT' : '', p.edited ? 'edited' : ''].filter(Boolean).join(', '),
 			}));
-			box.replaceChildren(
+			fill(box,
 				h('div', { class: 'grid' }, [['Regular', t.reg], ['Overtime', t.ot], ['Double time', t.dt], ['Holiday', t.holiday], ['Time off', t.leave], ['Total', t.total], ['Gross cost', t.cost]].map(([l, v]) =>
 					h('div', { class: 'card' }, h('div', { class: 'stat' }, l === 'Gross cost' ? money(v) : fmtH(v)), h('div', { class: 'stat-l' }, l + (l === 'Gross cost' ? '' : ' (h)'))))),
 				h('h3', null, 'Daily totals'),
@@ -478,7 +484,7 @@
 				if (r) await api('PUT', `/entity/${entity}/${r.id}`, v); else await api('POST', '/entity/' + entity, v);
 				await loadLookups(); load();
 			});
-			box.replaceChildren(h('div', { class: 'row' }, h('h3', { style: 'flex:1;margin:0' }, title), h('button', { class: 'primary', onclick: () => edit(null) }, '+ Add')),
+			fill(box, h('div', { class: 'row' }, h('h3', { style: 'flex:1;margin:0' }, title), h('button', { class: 'primary', onclick: () => edit(null) }, '+ Add')),
 				hint ? h('p', { class: 'muted' }, hint) : null,
 				table(columns, rows.map(r => Object.assign({}, r, decorate ? decorate(r) : {}, { _r: r })), { actions: x => { const r = x._r; return [extra ? extra(r) : null, h('button', { class: 'btn small', onclick: () => edit(r) }, 'Edit'), ' ',
 					h('button', { class: 'btn small danger', onclick: safe(async () => { if (!confirm('Delete?')) return; await api('DELETE', `/entity/${entity}/${r.id}`); await loadLookups(); load(); }) }, 'Delete')]; } }));
@@ -708,7 +714,7 @@
 	async function render() {
 		const tabs = TABS();
 		if (!tabs.find(t => t[0] === tab)) tab = tabs[0][0];
-		root.replaceChildren(
+		fill(root,
 			me.desktop ? h('div', { class: 'row noprint' }, h('button', { class: 'btn', onclick: () => window.tcNav && window.tcNav.toStation() }, '← Back to PIN station'),
 				h('span', { class: 'muted' }, 'Administrator mode (offline-capable)')) : null,
 			h('div', { class: 'tabs noprint' }, tabs.map(([k, l]) => h('button', { class: k === tab ? 'active' : '', onclick: () => { tab = k; location.hash = k; render(); } }, l))),
