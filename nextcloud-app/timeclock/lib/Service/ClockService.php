@@ -159,6 +159,37 @@ class ClockService {
 		], $rows);
 	}
 
+	/**
+	 * One employee's hours for any period (PIN station "My hours"): totals, worked days and punches, newest first.
+	 * @throws UserError
+	 */
+	public function hoursFor(array $emp, string $from, string $to): array {
+		$ok = fn ($d) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) === 1;
+		if (!$ok($from) || !$ok($to)) {
+			throw new UserError('Choose a start and an end date.');
+		}
+		if ($from > $to) {
+			[$from, $to] = [$to, $from];
+		}
+		$f = $this->calc->parseDate($from);
+		$t = $this->calc->parseDate($to)->modify('+1 day');
+		if ($f->diff($t)->days > 400) {
+			throw new UserError('Choose a period of one year or less.');
+		}
+		$sum = $this->calc->compute($emp, $from, $to);
+		$days = array_values(array_filter($sum['days'], fn ($d) => ($d['total'] ?? 0) > 0 || ($d['holiday_name'] ?? '') !== ''));
+		usort($days, fn ($a, $b) => strcmp($b['date'], $a['date']));
+		$punches = [];
+		foreach ($this->repo->all('punches', [['employee_id', '=', $emp['id']], ['clock_in', '>=', $f->getTimestamp()], ['clock_in', '<', $t->getTimestamp()]], 'clock_in', true) as $p) {
+			$punches[] = [
+				'in' => $this->calc->fmt($p['clock_in']), 'out' => $this->calc->fmt($p['clock_out']),
+				'hours' => $p['clock_out'] ? round(($p['clock_out'] - $p['clock_in']) / 3600, 2) : null,
+				'job' => $this->jobName($p['job_id']), 'source' => $p['source'],
+			];
+		}
+		return ['from' => $from, 'to' => $to, 'totals' => $sum['totals'], 'days' => $days, 'punches' => $punches];
+	}
+
 	/** Everything an employee screen needs (used by web app and the PIN station). */
 	public function overview(array $emp): array {
 		$s = $this->settings->get();

@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path');
 const app = path.join(__dirname, '..', '..', 'nextcloud-app', 'timeclock');
 const out = path.join(__dirname, '..', 'renderer');
-for (const [src, dst] of [['js/timeclock.js', 'timeclock.js'], ['js/station.js', 'station.js'], ['css/style.css', 'style.css']]) {
+for (const [src, dst] of [['js/timeclock.js', 'timeclock.js'], ['js/station.js', 'station.js'], ['js/pdf.js', 'pdf.js'], ['css/style.css', 'style.css']]) {
 	fs.copyFileSync(path.join(app, src), path.join(out, dst));
 }
 let css = fs.readFileSync(path.join(out, 'style.css'), 'utf8');

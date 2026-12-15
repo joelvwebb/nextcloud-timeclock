@@ -22,7 +22,7 @@ function run(db, type, p) {
 	const nowTs = Math.floor(Date.now() / 1000);
 	let emps = db.all('employees', e => (!p.employee_id || e.id === +p.employee_id) && (!p.department_id || e.department_id === +p.department_id))
 		.sort((a, b) => a.name.localeCompare(b.name));
-	emps = emps.filter(e => e.active || p.employee_id || p.inactive);
+	emps = emps.filter(e => e.active || p.employee_id || p.inactive || db.settings.hide_inactive === false);
 	const empById = {}; db.all('employees').forEach(e => { empById[e.id] = e; });
 	const dept = id => (id && (db.one('departments', id) || {}).name) || '';
 	const comp = e => calc.compute(db, e, from, to);

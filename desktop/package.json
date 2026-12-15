@@ -1,7 +1,7 @@
 {
   "name": "nextcloud-timeclock-desktop",
   "productName": "Time Clock",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Offline time clock that syncs with the Time Clock app for Nextcloud",
   "main": "main.js",
   "author": "Time Clock contributors",

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0
+- **People tab:** search box, click any column to sort, and filters for status (active / inactive / everyone), department, shift, worker/pay type, FLSA status, Nextcloud login and PIN. More columns: email, shift, default job, FLSA, hire date. Every setup list (jobs, shifts, holidays, …) can now be searched and sorted.
+- **Hide inactive employees** (Setup → General, on by default): inactive people are left out of pick lists, reports and Who's in. They never appear on the PIN station.
+- **PIN station:** names on the left, PIN pad on the right (stacked on phones), so the page no longer needs scrolling. A coloured dot shows each person's status: green = clocked in, red = clocked out, orange = approved time off today. Dots refresh every 30 seconds and right after each punch.
+- **PIN station "My hours":** choose the period (this/last week, this/last pay period, this/last month, this year or any dates); totals, daily hours and punches scroll inside their own box; **Save as PDF**.
+- **PDF export** built in (no print dialog needed): reports and timesheets in the web app and desktop app, and "My hours" at the station. Works in the Android app too (saved to Downloads).
+- **QuickBooks export** (Reports → ⬇ QuickBooks): QuickBooks Desktop timesheets (.iif), payroll hours per employee (.csv) for QuickBooks Online Payroll or an accountant, or daily hours by payroll item (.csv). Payroll item names and name format are set under Setup → QuickBooks export. Volunteers are skipped; salaried staff export overtime only.
+- Fix: the word "null" no longer appears above the tabs (1.3.1).
+
 ## 1.3.1
 - The word "null" no longer shows above the tabs (and on the Punches view and setup lists): empty parts are skipped instead of printed.
 

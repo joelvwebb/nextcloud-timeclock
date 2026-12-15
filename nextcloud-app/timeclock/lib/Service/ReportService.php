@@ -45,7 +45,8 @@ class ReportService {
 			$w[] = ['department_id', '=', (int)$p['department_id']];
 		}
 		$list = $this->repo->all('employees', $w, 'name');
-		return array_values(array_filter($list, fn ($e) => $e['active'] || !empty($p['employee_id']) || !empty($p['inactive'])));
+		$showAll = !empty($p['inactive']) || !$this->settings->get()['hide_inactive'];
+		return array_values(array_filter($list, fn ($e) => $e['active'] || !empty($p['employee_id']) || $showAll));
 	}
 
 	private function dept(int $id, array &$cache): string {

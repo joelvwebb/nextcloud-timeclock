@@ -77,9 +77,31 @@
 		clearTimeout(timer);
 		if (ms) timer = setTimeout(logout, ms);
 	}
+	const LEAVE_NAMES = { vacation: 'vacation', sick: 'sick leave', personal: 'personal time', floating: 'a floating holiday', comp: 'comp time', bereavement: 'bereavement leave', jury: 'jury duty', unpaid: 'unpaid leave' };
+	const pipLabel = e => e.status === 'in' ? 'Clocked in' : (e.status === 'leave' ? 'On ' + (LEAVE_NAMES[e.leave] || 'time off') + ' today' : 'Clocked out');
+	/** Re-read who is in / out / on leave and recolour the dots in place (no re-render, so the list keeps its scroll position). */
+	async function refreshStatus() {
+		try {
+			const r = await fetch(base + '/config', { headers: { Accept: 'application/json' } });
+			if (!r.ok) return;
+			const c = await r.json();
+			const known = new Set(cfg.employees.map(e => e.id));
+			const same = c.employees.length === cfg.employees.length && c.employees.every(e => known.has(e.id));
+			cfg.employees = c.employees;
+			if (screen !== 'login') return;
+			if (!same && !sel) { render(); return; }      // people added or removed: rebuild the list
+			c.employees.forEach(e => {
+				const dot = root.querySelector(`.namelist button[data-id="${e.id}"] .pip`);
+				if (dot) { dot.className = 'pip pip-' + (e.status || 'out'); dot.title = pipLabel(e); }
+			});
+		} catch (e) { /* offline: keep the last known colours */ }
+	}
+	setInterval(refreshStatus, 30000);
+
 	function logout() {
-		pin = ''; sel = null; data = null; result = null; screen = 'login'; pendingAction = null;
+		pin = ''; sel = null; data = null; result = null; screen = 'login'; pendingAction = null; hrs = null;
 		render();
+		refreshStatus();   // show the new colour right after someone clocks in or out
 	}
 	['click', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, () => {
 		if (screen !== 'login' && screen !== 'done') resetTimer(90000);
@@ -193,18 +215,21 @@
 				sel = e.id; result = null; pin = ''; pinInput.value = '';
 				buttons.forEach(x => x.classList.toggle('sel', x.getAttribute('data-id') === String(e.id)));
 				showChosen(); pinInput.focus({ preventScroll: true });
-			} }, e.name);
+			} }, h('span', { class: 'pip pip-' + (e.status || 'out'), title: pipLabel(e) }), e.name);
 			return btn;
 		});
 		const list = h('div', { class: 'namelist' }, buttons.length ? buttons : h('p', { class: 'muted' }, 'No employees have been set up yet.'));
 		setTimeout(() => { const s2 = list.querySelector('.sel'); if (s2) s2.scrollIntoView({ block: 'nearest' }); }, 0);
-		return h('div', { class: 'panel' },
+		const legend = buttons.length ? h('div', { class: 'pip-legend' }, h('span', null, h('span', { class: 'pip pip-in' }), 'In'), h('span', null, h('span', { class: 'pip pip-out' }), 'Out'), h('span', null, h('span', { class: 'pip pip-leave' }), 'Time off today')) : null;
+		// two columns on tablets / PCs (names left, PIN pad right, each fits the screen); stacked on phones
+		return h('div', { class: 'panel login-split' },
 			banner(),
-			list, chosen, pinInput,
-			h('div', { class: 'keypad' }, ['1', '2', '3', '4', '5', '6', '7', '8', '9',
-				h('button', { class: 'btn', onclick: () => { pin = ''; pinInput.value = ''; } }, 'Clear'), key('0'),
-				h('button', { class: 'btn', onclick: () => { pin = pin.slice(0, -1); pinInput.value = pin; } }, '⌫')].map(k => typeof k === 'string' ? key(k) : k)),
-			h('button', { class: 'primary wide', onclick: () => { pin = pinInput.value; login(); } }, 'Continue'));
+			h('div', { class: 'login-names' }, legend, list),
+			h('div', { class: 'login-pad' }, chosen, pinInput,
+				h('div', { class: 'keypad' }, ['1', '2', '3', '4', '5', '6', '7', '8', '9',
+					h('button', { class: 'btn', onclick: () => { pin = ''; pinInput.value = ''; } }, 'Clear'), key('0'),
+					h('button', { class: 'btn', onclick: () => { pin = pin.slice(0, -1); pinInput.value = pin; } }, '⌫')].map(k => typeof k === 'string' ? key(k) : k)),
+				h('button', { class: 'primary wide', onclick: () => { pin = pinInput.value; login(); } }, 'Continue')));
 	}
 
 	function stat(v, l) { return h('div', null, h('div', { class: 'stat' }, v), h('div', { class: 'stat-l' }, l)); }
@@ -311,16 +336,93 @@
 			h('button', { class: 'btn wide', onclick: () => { screen = 'menu'; result = null; render(); } }, 'Back'));
 	}
 
+	/* ---- "My hours": pick a period, totals + daily hours + punches in a scrolling box ---- */
+	const addDays = (ymd, n) => { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+	const dowOf = ymd => { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
+	const monthRange = (ymd, off) => { const [y, m] = ymd.split('-').map(Number); const a = new Date(Date.UTC(y, m - 1 + off, 1)); const z = new Date(Date.UTC(y, m + off, 0)); return [a.toISOString().slice(0, 10), z.toISOString().slice(0, 10)]; };
+	function payRange(day, off) {
+		const kind = cfg.pay_period || 'weekly';
+		if (kind === 'monthly') return monthRange(day, off);
+		if (kind === 'semimonthly') {
+			let [y, m, d] = day.split('-').map(Number);
+			let idx = (y * 12 + m - 1) * 2 + (d <= 15 ? 0 : 1) + off;
+			y = Math.floor(idx / 24); const rem = idx - y * 24; m = Math.floor(rem / 2) + 1;
+			const p2 = n => String(n).padStart(2, '0'), last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+			return rem % 2 === 0 ? [`${y}-${p2(m)}-01`, `${y}-${p2(m)}-15`] : [`${y}-${p2(m)}-16`, `${y}-${p2(m)}-${p2(last)}`];
+		}
+		const len = kind === 'biweekly' ? 14 : 7;
+		let start = kind === 'biweekly' && /^\d{4}-\d{2}-\d{2}$/.test(cfg.pay_anchor || '')
+			? addDays(cfg.pay_anchor, Math.floor(Math.round((Date.parse(day + 'T00:00:00Z') - Date.parse(cfg.pay_anchor + 'T00:00:00Z')) / 86400000) / 14) * 14)
+			: addDays(day, -((7 + dowOf(day) - (+cfg.week_start || 0)) % 7));
+		start = addDays(start, off * len);
+		return [start, addDays(start, len - 1)];
+	}
+	const todayYmd = () => cfg.today || new Date(Date.now() + offset * 1000).toISOString().slice(0, 10);
+	const PERIODS = [
+		['week0', 'This week', d => { const s = addDays(d, -((7 + dowOf(d) - (+cfg.week_start || 0)) % 7)); return [s, addDays(s, 6)]; }],
+		['week1', 'Last week', d => { const s = addDays(d, -((7 + dowOf(d) - (+cfg.week_start || 0)) % 7) - 7); return [s, addDays(s, 6)]; }],
+		['pay0', 'This pay period', d => payRange(d, 0)],
+		['pay1', 'Last pay period', d => payRange(d, -1)],
+		['month0', 'This month', d => monthRange(d, 0)],
+		['month1', 'Last month', d => monthRange(d, -1)],
+		['year0', 'This year', d => [d.slice(0, 4) + '-01-01', d.slice(0, 4) + '-12-31']],
+		['custom', 'Choose dates…', null],
+	];
+	let hrs = null;   // { period, from, to, data, err, loading } – reset on logout
+	async function loadHours() {
+		hrs.loading = true; hrs.err = ''; render();
+		try { hrs.data = await post('/hours', Object.assign(creds(), { from: hrs.from, to: hrs.to })); } catch (e) { hrs.err = e.message; hrs.data = null; }
+		hrs.loading = false; render();
+	}
+	function setPeriod(key) {
+		const p = PERIODS.find(x => x[0] === key);
+		hrs.period = key;
+		if (p[2]) { [hrs.from, hrs.to] = p[2](todayYmd()); loadHours(); } else render();
+	}
+	function hoursReport() {
+		const d = hrs.data, t = d.totals;
+		return {
+			title: 'Hours – ' + (data.employee ? data.employee.name : ''), subtitle: d.from + ' to ' + d.to,
+			summary: [['Regular', t.reg], ['Overtime', (t.ot || 0) + (t.dt || 0)], ['Holiday', t.holiday], ['Time off', t.leave], ['Total', t.total]].map(([l, v]) => [l, fmtH(v || 0)]),
+			tables: [
+				{ title: 'Daily totals', columns: ['Date', 'Regular', 'OT', 'Holiday', 'Time off', 'Total'], rows: d.days.map(x => [x.date + (x.holiday_name ? ' (' + x.holiday_name + ')' : ''), fmtH(x.reg), fmtH((x.ot || 0) + (x.dt || 0)), fmtH(x.holiday), fmtH(x.leave), fmtH(x.total)]) },
+				{ title: 'Punches', columns: ['In', 'Out', 'Hours', 'Job'], rows: d.punches.map(p => [p.in, p.out || 'still in', p.hours == null ? '' : fmtH(p.hours), p.source === 'timeoff' ? 'Time off' : p.job]) },
+			],
+		};
+	}
 	function viewHours() {
 		const d = data, b = d.balances, w = d.week;
+		if (w && !hrs) { hrs = { period: 'week0' }; queueMicrotask(() => setPeriod('week0')); }
+		const sel2 = hrs ? h('select', { value: hrs.period, onchange: e => setPeriod(e.target.value) }, PERIODS.map(([k, l]) => h('option', { value: k }, l))) : null;
+		if (sel2) sel2.value = hrs.period;
+		const custom = hrs && hrs.period === 'custom' ? h('div', { class: 'row' },
+			h('label', null, 'From', h('input', { type: 'date', value: hrs.from || '', onchange: e => { hrs.from = e.target.value; } })),
+			h('label', null, 'To', h('input', { type: 'date', value: hrs.to || '', onchange: e => { hrs.to = e.target.value; } })),
+			h('button', { class: 'primary', onclick: () => { if (hrs.from && hrs.to) loadHours(); } }, 'Show')) : null;
+		const hd = hrs && hrs.data;
+		const period = hrs ? h('div', { class: 'hours-box' },
+			h('div', { class: 'row hours-head' }, h('label', null, 'Period', sel2),
+				hd ? h('button', { class: 'btn', onclick: () => window.TCPdf && TCPdf.save(hoursReport(), 'hours-' + hd.from + '_' + hd.to + '.pdf') }, '⬇ Save as PDF') : null),
+			custom,
+			hrs.loading ? h('p', { class: 'muted' }, 'Loading…') : null,
+			hrs.err ? h('div', { class: 'result err' }, hrs.err) : null,
+			hd ? h('div', { class: 'hours-scroll' },
+				h('p', { class: 'muted' }, hd.from + ' to ' + hd.to),
+				h('div', { class: 'stat-row' }, stat(fmtH(hd.totals.reg), 'regular'), stat(fmtH((hd.totals.ot || 0) + (hd.totals.dt || 0)), 'overtime'), stat(fmtH(hd.totals.leave || 0), 'time off'), stat(fmtH(hd.totals.total), 'total')),
+				h('h3', null, 'Daily totals'),
+				hd.days.length ? h('table', null, h('tr', null, h('th', null, 'Date'), h('th', null, 'Regular'), h('th', null, 'OT'), h('th', null, 'Time off'), h('th', null, 'Total')),
+					hd.days.map(x => h('tr', null, h('td', null, x.date, x.holiday_name ? h('div', { class: 'muted' }, x.holiday_name) : null), h('td', null, fmtH(x.reg)), h('td', null, fmtH((x.ot || 0) + (x.dt || 0))), h('td', null, fmtH(x.leave)), h('td', null, fmtH(x.total))))) : h('p', { class: 'muted' }, 'No hours in this period.'),
+				h('h3', null, 'Punches'),
+				hd.punches.length ? h('table', null, h('tr', null, h('th', null, 'In'), h('th', null, 'Out'), h('th', null, 'Hours'), h('th', null, 'Job')),
+					hd.punches.map(p => h('tr', null, h('td', null, p.in), h('td', null, p.out || '…'), h('td', null, p.hours == null ? '' : fmtH(p.hours)), h('td', null, p.source === 'timeoff' ? 'Time off' : p.job)))) : h('p', { class: 'muted' }, 'No punches in this period.')) : null) : null;
 		return h('div', { class: 'panel' },
 			banner(),
 			h('h1', null, 'My hours'),
-			w ? h('div', { class: 'stat-row' }, stat(fmtH(w.reg), 'regular'), stat(fmtH(w.ot + w.dt), 'overtime'), stat(fmtH(w.total), 'total (week)')) : null,
-			balLine(b, true),
-			h('h3', null, 'Recent punches'),
-			h('table', null, h('tr', null, h('th', null, 'In'), h('th', null, 'Out'), h('th', null, 'Job')),
+			period,
+			hrs ? null : h('h3', null, 'Recent punches'),
+			hrs ? null : h('table', null, h('tr', null, h('th', null, 'In'), h('th', null, 'Out'), h('th', null, 'Job')),
 				d.recent.map(p => h('tr', null, h('td', null, p.in), h('td', null, p.out || '…'), h('td', null, p.job)))),
+			balLine(b, true),
 			h('h3', null, 'Time off requests'),
 			d.timeoff.length ? h('table', null, d.timeoff.map(r => h('tr', null,
 				h('td', null, r.type), h('td', null, r.start_date + (r.end_date !== r.start_date ? ' → ' + r.end_date : '')), h('td', null, r.status),
@@ -331,6 +433,7 @@
 				h('td', null, r.status === 'pending' ? h('button', { class: 'btn', onclick: () => submitForm('/timechange/cancel', { id: r.id }, 'Request cancelled.') }, 'Cancel') : '')))) : h('p', { class: 'muted' }, 'None'),
 			h('button', { class: 'btn wide', onclick: () => { screen = 'menu'; result = null; render(); } }, 'Back'));
 	}
+
 
 	function viewDone() {
 		const d = data, open = d.open;

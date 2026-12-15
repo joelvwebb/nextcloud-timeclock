@@ -1,4 +1,5 @@
 <?php
+\OCP\Util::addScript('timeclock', 'pdf');
 \OCP\Util::addScript('timeclock', 'timeclock');
 \OCP\Util::addStyle('timeclock', 'style');
 ?>

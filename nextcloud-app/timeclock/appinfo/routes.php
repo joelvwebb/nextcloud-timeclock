@@ -15,6 +15,7 @@ return ['routes' => [
 	['name' => 'kiosk#timechange', 'url' => '/station/{token}/timechange', 'verb' => 'POST'],
 	['name' => 'kiosk#cancelTimechange', 'url' => '/station/{token}/timechange/cancel', 'verb' => 'POST'],
 	['name' => 'kiosk#tip', 'url' => '/station/{token}/tip', 'verb' => 'POST'],
+	['name' => 'kiosk#hours', 'url' => '/station/{token}/hours', 'verb' => 'POST'],
 
 	// Authenticated API
 	['name' => 'api#me', 'url' => '/api/me', 'verb' => 'GET'],

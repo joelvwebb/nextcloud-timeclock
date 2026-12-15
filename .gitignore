@@ -24,3 +24,4 @@ timeclock-import*.json
 timeclock-backup*.json
 pins.csv
 **/chunks/
+desktop/renderer/pdf.js

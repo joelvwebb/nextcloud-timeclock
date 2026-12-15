@@ -193,4 +193,17 @@ function cancelTimeoff(db, id, actor) {
 	audit(db, actor, 'timeoff_cancel', r.employee_id, `#${id} ${r.status}`);
 }
 
-module.exports = { requestTimechange, decideTimechange, cancelTimechange, TYPES, audit, jobName, messagesFor, clockIn, clockOut, switchJob, overview, requestTimeoff, decideTimeoff, cancelTimeoff, leaveDates, now };
+/** One employee's hours for any period (station "My hours"); same shape as the Nextcloud app. */
+function hoursFor(db, emp, from, to) {
+	if (!U.isYmd(from) || !U.isYmd(to)) throw new UserError('Choose a start and an end date.');
+	if (from > to) [from, to] = [to, from];
+	if (U.daysBetween(from, to) > 400) throw new UserError('Choose a period of one year or less.');
+	const zone = calc.tz(db), sum = calc.compute(db, emp, from, to);
+	const f = U.dayStart(from, zone), t = U.dayStart(U.addDays(to, 1), zone);
+	const days = Object.values(sum.days).filter(d => (d.total || 0) > 0 || d.holiday_name).sort((a, b) => b.date.localeCompare(a.date));
+	const punches = db.all('punches', p => p.employee_id === emp.id && p.clock_in >= f && p.clock_in < t).sort((a, b) => b.clock_in - a.clock_in)
+		.map(p => ({ in: U.fmt(p.clock_in, zone), out: p.clock_out ? U.fmt(p.clock_out, zone) : '', hours: p.clock_out ? U.round((p.clock_out - p.clock_in) / 3600, 2) : null, job: jobName(db, p.job_id), source: p.source }));
+	return { from, to, totals: sum.totals, days, punches };
+}
+
+module.exports = { hoursFor, requestTimechange, decideTimechange, cancelTimechange, TYPES, audit, jobName, messagesFor, clockIn, clockOut, switchJob, overview, requestTimeoff, decideTimeoff, cancelTimeoff, leaveDates, now };

@@ -5,6 +5,7 @@ namespace OCA\TimeClock\Controller;
 
 use OCA\TimeClock\Db\Repo;
 use OCA\TimeClock\Service\ClockService;
+use OCA\TimeClock\Service\PayCalc;
 use OCA\TimeClock\Service\SettingsService;
 use OCA\TimeClock\Service\TimeChangeService;
 use OCA\TimeClock\Service\TimeOffService;
@@ -33,6 +34,7 @@ class KioskController extends Controller {
 		private ClockService $clock,
 		private TimeOffService $timeoff,
 		private TimeChangeService $timechange,
+		private PayCalc $calc,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -106,8 +108,9 @@ class KioskController extends Controller {
 			$s = $this->settings->get();
 			$list = [];
 			foreach ($this->repo->all('employees', [['active', '=', 1]], 'name') as $e) {
-				$list[] = ['id' => $e['id'], 'name' => $e['name']];
+				$list[] = ['id' => $e['id'], 'name' => $e['name'], 'status' => 'out'];
 			}
+			$this->addStatus($list);
 			return [
 				'title' => $s['kiosk_title'], 'list' => true, 'employees' => $list,
 				'allow_timechange' => $s['kiosk_allow_timechange'],
@@ -116,8 +119,35 @@ class KioskController extends Controller {
 				'allow_timeoff' => $s['kiosk_allow_timeoff'], 'allow_tips' => $s['kiosk_allow_tips'],
 				'show_hours' => $s['kiosk_show_hours'], 'now' => time(),
 				'timezone' => $s['timezone'],
+				// for the "My hours" period picker
+				'today' => $this->calc->today(), 'week_start' => (int)$s['week_start'], 'pay_period' => $s['pay_period'], 'pay_anchor' => $s['pay_anchor'],
 			];
 		});
+	}
+
+	/**
+	 * Status shown as a coloured dot on the station's name list: in (green) = clocked in,
+	 * leave (orange) = approved time off covering today, out (red) = everyone else.
+	 */
+	private function addStatus(array &$list): void {
+		$today = $this->calc->today();
+		$leave = [];
+		foreach ($this->repo->all('timeoff', [['status', '=', 'approved'], ['start_date', '<=', $today], ['end_date', '>=', $today]]) as $t) {
+			$leave[(int)$t['employee_id']] = (string)$t['type'];
+		}
+		$in = [];
+		foreach ($this->repo->all('punches', [['clock_out', '=', null]]) as $p) {
+			if (($p['source'] ?? '') !== 'timeoff') {
+				$in[(int)$p['employee_id']] = true;
+			}
+		}
+		foreach ($list as &$e) {
+			$id = (int)$e['id'];
+			$e['status'] = isset($in[$id]) ? 'in' : (isset($leave[$id]) ? 'leave' : 'out');
+			if (isset($leave[$id])) {
+				$e['leave'] = $leave[$id];
+			}
+		}
 	}
 
 	private function view(array $emp): array {
@@ -193,6 +223,19 @@ class KioskController extends Controller {
 			}
 			$this->timeoff->cancel($id, 'station:' . $e['name']);
 			return $this->view($e);
+		});
+	}
+
+	#[PublicPage]
+	#[NoCSRFRequired]
+	#[AnonRateLimit(limit: 60, period: 60)]
+	#[BruteForceProtection(action: 'timeclock_pin')]
+	public function hours(string $token, string $pin = '', int $employee_id = 0, string $from = '', string $to = ''): DataResponse {
+		return $this->run($token, function () use ($pin, $employee_id, $from, $to) {
+			if (!$this->settings->get()['kiosk_show_hours']) {
+				throw new UserError('Hours are not shown at this station.');
+			}
+			return $this->clock->hoursFor($this->auth($pin, $employee_id), $from, $to);
 		});
 	}
 

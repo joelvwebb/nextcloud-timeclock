@@ -91,9 +91,19 @@ function createRouter({ db, desktop }) {
 	add('GET', '/station/:t/config', () => {
 		const s = db.settings;
 		return {
-			title: s.kiosk_title, list: true, employees: db.all('employees', e => e.active).sort((a, b) => a.name.localeCompare(b.name)).map(e => ({ id: e.id, name: e.name })),
+			title: s.kiosk_title, list: true, employees: (() => {
+				// dot colours on the station list: in = clocked in, leave = approved time off today, out = everyone else
+				const day = calc.today(db);
+				const leave = new Map(db.all('timeoff', t => t.status === 'approved' && t.start_date <= day && t.end_date >= day).map(t => [t.employee_id, t.type]));
+				return db.all('employees', e => e.active).sort((a, b) => a.name.localeCompare(b.name)).map(e => {
+					const o = db.openPunch(e.id);
+					const status = o && o.source !== 'timeoff' ? 'in' : (leave.has(e.id) ? 'leave' : 'out');
+					return leave.has(e.id) ? { id: e.id, name: e.name, status, leave: leave.get(e.id) } : { id: e.id, name: e.name, status };
+				});
+			})(),
 			allow_timechange: s.kiosk_allow_timechange, capture_photo: s.capture_photo, require_photo: s.require_photo, capture_geo: s.capture_geo, require_note: s.require_note,
 			allow_timeoff: s.kiosk_allow_timeoff, allow_tips: s.kiosk_allow_tips, show_hours: s.kiosk_show_hours, now: now(), timezone: s.timezone || calc.tz(db),
+			today: calc.today(db), week_start: +s.week_start || 0, pay_period: s.pay_period || 'weekly', pay_anchor: s.pay_anchor || '',
 		};
 	}, { public: true });
 	add('POST', '/station/:t/login', (q, b) => stationView(stationAuth(b)), { public: true });
@@ -131,6 +141,10 @@ function createRouter({ db, desktop }) {
 		if (!r || r.employee_id !== e.id || r.status !== 'pending') throw new UserError('Only your own pending requests can be cancelled.');
 		svc.cancelTimeoff(db, r.id, 'station:' + e.name);
 		return stationView(e);
+	}, { public: true });
+	add('POST', '/station/:t/hours', (q, b) => {
+		if (!db.settings.kiosk_show_hours) throw new UserError('Hours are not shown at this station.');
+		return svc.hoursFor(db, stationAuth(b), String(b.from || ''), String(b.to || ''));
 	}, { public: true });
 	add('POST', '/station/:t/tip', (q, b) => {
 		if (!db.settings.kiosk_allow_tips) throw new UserError('Tip entry is not available here.');

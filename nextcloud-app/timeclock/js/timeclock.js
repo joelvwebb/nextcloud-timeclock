@@ -180,11 +180,69 @@
 		columns.forEach(c => { if (c[2]) sums[c[0]] = 0; });
 		rows.forEach(r => Object.keys(sums).forEach(k => { sums[k] += +r[k] || 0; }));
 		return h('div', { class: 'tablewrap' }, h('table', null,
-			h('thead', null, h('tr', null, columns.map(c => h('th', null, c[1])), opts.actions ? h('th', null, '') : null)),
+			h('thead', null, h('tr', null, columns.map(c => opts.onSort
+				? h('th', { class: 'sortable', title: 'Sort by ' + c[1], onclick: () => opts.onSort(c[0]) }, c[1], opts.sort && opts.sort.key === c[0] ? (opts.sort.dir > 0 ? ' ▲' : ' ▼') : '')
+				: h('th', null, c[1])), opts.actions ? h('th', null, '') : null)),
 			h('tbody', null, rows.length ? rows.map(r => h('tr', null, columns.map(c => h('td', null, r[c[0]] ?? '')), opts.actions ? h('td', null, opts.actions(r)) : null))
 				: h('tr', null, h('td', { colspan: columns.length + 1, class: 'muted' }, 'No data'))),
 			Object.keys(sums).length && rows.length ? h('tfoot', null, h('tr', null, columns.map((c, i) => h('td', null, c[2] ? fmtH(sums[c[0]]) : (i === 0 ? 'Total' : ''))), opts.actions ? h('td') : null)) : null));
 	}
+
+	/** Turn an on-screen table (columns [[key, label, sum?]], rows) into a TCPdf table, with a Total row for summed columns. */
+	function pdfTable(title, columns, rows) {
+		const cols = columns.filter(c => c[1] !== '' || rows.some(r => r[c[0]]));
+		const txt = v => (v && v.nodeType ? v.textContent : (typeof v === 'number' ? fmtH(v) : String(v ?? '')));
+		const body = rows.map(r => cols.map(c => (c[2] ? fmtH(r[c[0]]) : txt(r[c[0]]))));
+		if (rows.length && cols.some(c => c[2])) body.push(cols.map((c, i) => (c[2] ? fmtH(rows.reduce((a, r) => a + (+r[c[0]] || 0), 0)) : (i === 0 ? 'Total' : ''))));
+		return { title, columns: cols.map(c => c[1] || ' '), rows: body };
+	}
+	/* ---- QuickBooks export (built from the "Daily hours detail" report) ---- */
+	const QB_KINDS = [['reg', 'qb_item_reg'], ['ot', 'qb_item_ot'], ['dt', 'qb_item_dt'], ['holiday', 'qb_item_holiday'], ['vac', 'qb_item_vac'], ['sick', 'qb_item_sick'], ['pers', 'qb_item_pers'], ['oth', 'qb_item_oth']];
+	const qbName = n => {
+		if ((me.settings.qb_name_format || 'as_is') !== 'last_first') return n;
+		const parts = String(n).trim().split(/\s+/);
+		return parts.length < 2 ? n : parts[parts.length - 1] + ', ' + parts.slice(0, -1).join(' ');
+	};
+	async function qbExport(st, format) {
+		const rep = await api('GET', '/report/daily', { from: st.from, to: st.to, employee_id: st.emp, department_id: st.dept });
+		const byName = {}; (lookups.allEmployees || []).forEach(e => { byName[e.name] = e; });
+		const lines = []; const skipped = new Set();
+		for (const r of rep.rows) {
+			const e = byName[r.employee] || {};
+			if (e.volunteer) { skipped.add(r.employee + ' (volunteer)'); continue; }
+			for (const [k, key] of QB_KINDS) {
+				const hrs = Math.round((+r[k] || 0) * 100) / 100;
+				if (hrs <= 0) continue;
+				if (e.salaried && !['ot', 'dt'].includes(k)) continue;   // salary covers regular, holiday and leave hours
+				lines.push({ date: r.date, emp: qbName(r.employee), item: me.settings[key] || key, kind: k, hours: hrs, note: r.note || '' });
+			}
+		}
+		const period = `${st.from}_${st.to}`;
+		if (format === 'iif') {
+			const us = d => { const [y, m, dd] = d.split('-'); return `${m}/${dd}/${y}`; };
+			const hm = h => { const mins = Math.round(h * 60); return Math.floor(mins / 60) + ':' + String(mins % 60).padStart(2, '0'); };
+			const clean = v => String(v).replace(/[\t\r\n"]/g, ' ');
+			const out = ['!TIMEACT\tDATE\tJOB\tEMP\tITEM\tPITEM\tDURATION\tPROJ\tNOTE\tXFERTOPAYROLL\tBILLINGSTATUS']
+				.concat(lines.map(l => ['TIMEACT', us(l.date), '', clean(l.emp), '', clean(l.item), hm(l.hours), '', clean(l.note), 'Y', '0'].join('\t')));
+			saveFile(`quickbooks-timesheets-${period}.iif`, out.join('\r\n') + '\r\n', 'text/plain');
+		} else if (format === 'summary') {
+			const sum = {};
+			lines.forEach(l => { const o = sum[l.emp] ??= { employee: l.emp }; o[l.kind] = Math.round(((o[l.kind] || 0) + l.hours) * 100) / 100; });
+			const cols = [['employee', 'Employee']].concat(QB_KINDS.map(([k, key]) => [k, me.settings[key] || key]), [['total', 'Total hours'], ['from', 'Period start'], ['to', 'Period end']]);
+			const rows = Object.values(sum).sort((a, b) => a.employee.localeCompare(b.employee)).map(o => Object.assign(o, { total: Math.round(QB_KINDS.reduce((a, [k]) => a + (o[k] || 0), 0) * 100) / 100, from: st.from, to: st.to }));
+			downloadCSV(`quickbooks-payroll-hours-${period}`, cols, rows);
+		} else {
+			downloadCSV(`quickbooks-daily-hours-${period}`, [['date', 'Date'], ['emp', 'Employee'], ['item', 'Payroll item'], ['hours', 'Hours'], ['note', 'Note']], lines);
+		}
+		toast(`QuickBooks export: ${lines.length} line(s)` + (skipped.size ? `; skipped ${skipped.size} volunteer(s)` : '') + '.');
+	}
+	function qbDialog(st) {
+		modal('Export to QuickBooks', [
+			{ key: 'format', label: 'Format', type: 'select', options: [['iif', 'QuickBooks Desktop – timesheets (.iif)'], ['summary', 'Payroll hours per employee (.csv) – QuickBooks Online Payroll / accountant'], ['daily', 'Daily hours by payroll item (.csv) – import tools']] },
+		], { format: 'iif' }, async v => { await qbExport(st, v.format); }, 'Export');
+	}
+
+	const savePdf = (rep, name) => (window.TCPdf ? TCPdf.save(rep, name) : toast('PDF export is not available.', true));
 
 	function downloadCSV(name, columns, rows) {
 		const esc = v => { v = String(v ?? ''); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
@@ -199,6 +257,7 @@
 	let lookups = {};
 	const isMgr = () => me.role === 'admin' || me.role === 'manager';
 	const isAdmin = () => me.role === 'admin';
+	const hideInactive = () => !me.settings || me.settings.hide_inactive !== false;
 	const isRep = () => isMgr() || me.role === 'reports';      // may run every report
 	const reportOnly = () => me.role === 'reports';            // no clock, no edits
 	let liveTimer = null;
@@ -206,7 +265,8 @@
 
 	async function loadLookups() {
 		const [departments, jobs, shifts] = await Promise.all(['departments', 'jobs', 'shifts'].map(e => api('GET', '/entity/' + e)));
-		lookups = { departments, jobs, shifts, employees: isRep() ? await api('GET', '/entity/employees') : [] };
+		const all = isRep() ? await api('GET', '/entity/employees') : [];
+		lookups = { departments, jobs, shifts, allEmployees: all, employees: hideInactive() ? all.filter(e => e.active) : all };
 	}
 	const opts = (list, label, none) => [[0, none || '— none —']].concat(list.map(x => [x.id, label(x)]));
 
@@ -291,6 +351,7 @@
 				hrs: fmtH(((p.clock_out || Date.now() / 1000) - p.clock_in) / 3600),
 				flags: [p.force_ot ? 'forced OT' : '', p.edited ? 'edited' : ''].filter(Boolean).join(', '),
 			}));
+			viewTimesheet.last = { d, t, rows };
 			fill(box,
 				h('div', { class: 'grid' }, [['Regular', t.reg], ['Overtime', t.ot], ['Double time', t.dt], ['Holiday', t.holiday], ['Time off', t.leave], ['Total', t.total], ['Gross cost', t.cost]].map(([l, v]) =>
 					h('div', { class: 'card' }, h('div', { class: 'stat' }, l === 'Gross cost' ? money(v) : fmtH(v)), h('div', { class: 'stat-l' }, l + (l === 'Gross cost' ? '' : ' (h)'))))),
@@ -312,7 +373,15 @@
 					me.desktop ? null : h('option', { value: '0' }, 'Me'), lookups.employees.map(e => h('option', { value: String(e.id) }, e.name)))) : null,
 				h('label', null, 'From', h('input', { type: 'date', value: st.from, onchange: e => { st.from = e.target.value; load(); } })),
 				h('label', null, 'To', h('input', { type: 'date', value: st.to, onchange: e => { st.to = e.target.value; load(); } })),
-				h('button', { class: 'btn', onclick: () => window.print() }, '🖨 Print / PDF')),
+				h('button', { class: 'btn', onclick: () => {
+					const L = viewTimesheet.last; if (!L) return;
+					savePdf({ title: 'Timesheet – ' + L.d.employee.name, subtitle: st.from + ' to ' + st.to,
+						summary: [['Regular', L.t.reg], ['Overtime', L.t.ot], ['Double time', L.t.dt], ['Holiday', L.t.holiday], ['Time off', L.t.leave], ['Total', L.t.total]].map(([l, v]) => [l, fmtH(v)]).concat(isMgr() ? [['Gross cost', money(L.t.cost)]] : []),
+						tables: [pdfTable('Daily totals', [['date', 'Date'], ['reg', 'Regular', 1], ['ot', 'OT', 1], ['dt', 'DT', 1], ['holiday', 'Holiday', 1], ['leave', 'Time off', 1], ['total', 'Total', 1], ['holiday_name', 'Holiday name']], Object.values(L.d.summary.days)),
+							pdfTable('Punches', [['in_s', 'In'], ['out_s', 'Out'], ['hrs', 'Hours'], ['job', 'Job'], ['source', 'Source'], ['note', 'Note'], ['flags', 'Flags']], L.rows)] },
+					`timesheet-${L.d.employee.name}-${st.from}_${st.to}.pdf`);
+				} }, '⬇ PDF'),
+				h('button', { class: 'btn', onclick: () => window.print() }, '🖨 Print')),
 				h('div', { class: 'row' }, rangeBtns)),
 			box);
 		load();
@@ -398,7 +467,7 @@
 			box.replaceChildren(h('h2', null, `Who is in now (${nIn} of ${d.rows.length})`),
 				table([['employee', 'Employee'], ['st', 'Status'], ['since', 'Since'], ['job', 'Job'], ['elapsed', 'Hours on clock']], rows, {
 					actions: r => r.status === 'IN' ? h('button', { class: 'btn small', onclick: safe(async () => {
-						const e = lookups.employees.find(x => x.name === r.employee);
+						const e = lookups.allEmployees.find(x => x.name === r.employee);
 						if (!confirm('Clock out ' + r.employee + ' now?')) return;
 						await api('POST', '/punch/forceout', { employee_id: e.id }); load();
 					}) }, 'Clock out') : null }));
@@ -428,7 +497,10 @@
 			h('div', { class: 'row' }, Object.entries(rg).map(([l, [f, t]]) => h('button', { class: 'btn small', onclick: () => { st.from = f; st.to = t; render(); } }, l)),
 				h('button', { class: 'primary', onclick: run }, 'Run'),
 				h('button', { class: 'btn', onclick: () => last && downloadCSV(`timeclock-${st.type}-${st.from}_${st.to}`, last.columns, last.rows) }, '⬇ Export CSV (Excel)'),
-				h('button', { class: 'btn', onclick: () => window.print() }, '🖨 Print / PDF'))), out);
+				h('button', { class: 'btn', onclick: () => last && savePdf({ title: last.title, subtitle: st.from + ' to ' + st.to + (st.emp ? ' · ' + ((lookups.allEmployees.find(e => e.id === st.emp) || {}).name || '') : '') + (st.dept ? ' · ' + ((lookups.departments.find(d => d.id === st.dept) || {}).name || '') : ''),
+					tables: [pdfTable('', last.columns, last.rows)] }, `timeclock-${st.type}-${st.from}_${st.to}.pdf`) }, '⬇ PDF'),
+				isRep() ? h('button', { class: 'btn', onclick: () => qbDialog(st) }, '⬇ QuickBooks') : null,
+				h('button', { class: 'btn', onclick: () => window.print() }, '🖨 Print'))), out);
 		run();
 		return body;
 	}
@@ -476,18 +548,57 @@
 	const timeoffOpts = () => (me.timeoff_types || []).map(t => h('option', { value: t.key }, t.label));
 
 	/* ---- generic CRUD ---- */
-	function crud(entity, title, columns, fieldsFn, defaults, hint, decorate, extra) {
+	const sortText = v => (v && v.nodeType ? v.textContent : v);
+	const cmp = (a, b) => {
+		a = sortText(a); b = sortText(b);
+		const ea = a == null || a === '', eb = b == null || b === '';
+		if (ea || eb) return ea === eb ? 0 : (ea ? 1 : -1);          // blanks always last
+		if (typeof a === 'number' && typeof b === 'number') return a - b;
+		return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+	};
+	/**
+	 * view (optional): { filters: [{ key, label, options: [[value, label]], def, test(row, value) }], sortVal: { col: row => value }, sort: [col, dir] }
+	 * Every list gets a search box and click-to-sort columns; filter and sort choices survive edits and reloads.
+	 */
+	function crud(entity, title, columns, fieldsFn, defaults, hint, decorate, extra, view) {
+		view = view || {};
 		const box = h('div', { class: 'card' });
+		const st = { q: '', sort: view.sort ? { key: view.sort[0], dir: view.sort[1] || 1 } : null, f: {} };
+		const optsOf = f => (typeof f.options === 'function' ? f.options() : f.options);
+		(view.filters || []).forEach(f => { st.f[f.key] = String(f.def ?? optsOf(f)[0][0]); });
+		let rows = [];
+		const holder = h('div');
+		const draw = () => {
+			const q = st.q.trim().toLowerCase();
+			let list = rows.filter(r => (view.filters || []).every(f => f.test(r._r, st.f[f.key])));
+			if (q) list = list.filter(r => columns.some(([k]) => String(sortText(r[k]) ?? '').toLowerCase().includes(q)));
+			if (st.sort) {
+				const val = (view.sortVal || {})[st.sort.key];
+				list = list.slice().sort((a, b) => st.sort.dir * cmp(val ? val(a._r) : a[st.sort.key], val ? val(b._r) : b[st.sort.key]));
+			}
+			fill(holder, rows.length > 5 || view.filters ? h('div', { class: 'row tc-count' }, h('span', { class: 'muted' }, `Showing ${list.length} of ${rows.length}`),
+				st.sort ? h('button', { class: 'btn small noprint', onclick: () => { st.sort = view.sort ? { key: view.sort[0], dir: view.sort[1] || 1 } : null; draw(); } }, 'Reset sort') : null) : null,
+				table(columns, list, {
+					sort: st.sort,
+					onSort: k => { st.sort = st.sort && st.sort.key === k ? { key: k, dir: -st.sort.dir } : { key: k, dir: 1 }; draw(); },
+					actions: x => { const r = x._r; return [extra ? extra(r) : null, h('button', { class: 'btn small', onclick: () => edit(r) }, 'Edit'), ' ',
+						h('button', { class: 'btn small danger', onclick: safe(async () => { if (!confirm('Delete?')) return; await api('DELETE', `/entity/${entity}/${r.id}`); await loadLookups(); load(); }) }, 'Delete')]; },
+				}));
+		};
+		const edit = r => modal((r ? 'Edit ' : 'Add ') + title.toLowerCase(), fieldsFn(), r || defaults || {}, async v => {
+			if (r) await api('PUT', `/entity/${entity}/${r.id}`, v); else await api('POST', '/entity/' + entity, v);
+			await loadLookups(); load();
+		});
 		const load = safe(async () => {
-			const rows = await api('GET', '/entity/' + entity);
-			const edit = r => modal((r ? 'Edit ' : 'Add ') + title.toLowerCase(), fieldsFn(), r || defaults || {}, async v => {
-				if (r) await api('PUT', `/entity/${entity}/${r.id}`, v); else await api('POST', '/entity/' + entity, v);
-				await loadLookups(); load();
-			});
+			const data = await api('GET', '/entity/' + entity);
+			rows = data.map(r => Object.assign({}, r, decorate ? decorate(r) : {}, { _r: r }));
+			const tools = rows.length > 5 || view.filters ? h('div', { class: 'row noprint tc-filters' },
+				h('label', null, 'Search', h('input', { type: 'search', value: st.q, placeholder: 'Type to filter…', oninput: e => { st.q = e.target.value; draw(); } })),
+				(view.filters || []).map(f => h('label', null, f.label, h('select', { value: st.f[f.key], onchange: e => { st.f[f.key] = e.target.value; draw(); } },
+					optsOf(f).map(([v, l]) => h('option', { value: String(v) }, l)))))) : null;
 			fill(box, h('div', { class: 'row' }, h('h3', { style: 'flex:1;margin:0' }, title), h('button', { class: 'primary', onclick: () => edit(null) }, '+ Add')),
-				hint ? h('p', { class: 'muted' }, hint) : null,
-				table(columns, rows.map(r => Object.assign({}, r, decorate ? decorate(r) : {}, { _r: r })), { actions: x => { const r = x._r; return [extra ? extra(r) : null, h('button', { class: 'btn small', onclick: () => edit(r) }, 'Edit'), ' ',
-					h('button', { class: 'btn small danger', onclick: safe(async () => { if (!confirm('Delete?')) return; await api('DELETE', `/entity/${entity}/${r.id}`); await loadLookups(); load(); }) }, 'Delete')]; } }));
+				hint ? h('p', { class: 'muted' }, hint) : null, tools, holder);
+			draw();
 		});
 		load();
 		return box;
@@ -495,10 +606,11 @@
 	const yn = v => v ? 'Yes' : 'No';
 
 	async function viewPeople() {
-		const deptName = id => (lookups.departments.find(d => d.id === id) || {}).name || '';
+		const nameOf = (list, id) => (list.find(x => x.id === id) || {}).name || '';
+		const deptName = id => nameOf(lookups.departments, id);
 		const box = h('div');
 		const imp = me.desktop ? null : h('button', { class: 'btn', onclick: safe(async () => { const r = await api('POST', '/employees/import'); toast(`Imported ${r.added} user(s)`); render(); }) }, '⬇ Import all Nextcloud users');
-		const card = crud('employees', 'Employees', [['name', 'Name'], ['uid', 'NC user'], ['pin', 'PIN'], ['badge', 'Badge'], ['dept', 'Department'], ['pay', 'Pay'], ['active_s', 'Active']],
+		const card = crud('employees', 'Employees', [['name', 'Name'], ['uid', 'NC user'], ['email', 'Email'], ['pin', 'PIN'], ['badge', 'Badge'], ['dept', 'Department'], ['shift', 'Shift'], ['job', 'Default job'], ['pay', 'Pay'], ['flsa', 'FLSA'], ['hire_date', 'Hired'], ['active_s', 'Active']],
 			() => [
 				{ key: 'name', label: 'Name' }, { key: 'uid', label: 'Nextcloud user ID', hint: 'Links to a login (optional – PIN-only staff can leave blank)' },
 				{ key: 'email', label: 'Email', type: 'email' }, { key: 'pin', label: 'PIN (3–10 digits)' }, { key: 'badge', label: 'Badge / card / fob code', hint: 'Barcode, magstripe or RFID readers that type into a field' },
@@ -513,8 +625,21 @@
 				{ key: 'active', label: 'Active', type: 'checkbox' },
 				{ key: 'hire_date', label: 'Hire date', type: 'date' },
 				{ key: 'no_holiday', label: 'Not eligible for holiday pay', type: 'checkbox' },
-			], { active: true, hourly_rate: 0, volunteer: 0, salaried: 0, ot_exempt: 0 }, 'PINs are used at the public station. Use “Leave rules” on each employee to set vacation, sick, personal, floating and comp-time accrual.', r => ({ dept: deptName(r.department_id), active_s: yn(r.active), pay: r.volunteer ? 'Volunteer' : (r.salaried ? `Salary ${r.weekly_salary}/wk` : `$${r.hourly_rate}/h`) + (r.volunteer ? '' : (r.ot_exempt ? ' · exempt' : ' · non-exempt')) }),
-			r => [h('button', { class: 'btn small', onclick: () => editLeaveRules(r) }, 'Leave rules'), ' ']);
+			], { active: true, hourly_rate: 0, volunteer: 0, salaried: 0, ot_exempt: 0 }, 'PINs are used at the public station. Use “Leave rules” on each employee to set vacation, sick, personal, floating and comp-time accrual.', r => ({ dept: deptName(r.department_id), shift: nameOf(lookups.shifts, r.shift_id), job: nameOf(lookups.jobs, r.job_id), flsa: r.volunteer ? '' : (r.ot_exempt ? 'Exempt' : 'Non-exempt'), active_s: yn(r.active), pay: r.volunteer ? 'Volunteer' : (r.salaried ? `Salary ${r.weekly_salary}/wk` : `$${r.hourly_rate}/h`) + (r.volunteer ? '' : (r.ot_exempt ? ' · exempt' : ' · non-exempt')) }),
+			r => [h('button', { class: 'btn small', onclick: () => editLeaveRules(r) }, 'Leave rules'), ' '],
+			{
+				sort: ['name', 1],
+				sortVal: { pay: r => (r.volunteer ? -1 : (r.salaried ? (+r.weekly_salary || 0) / 40 : +r.hourly_rate || 0)), active_s: r => (r.active ? 0 : 1), pin: r => r.pin, hire_date: r => r.hire_date },
+				filters: [
+					{ key: 'status', label: 'Status', def: hideInactive() ? 'active' : 'all', options: [['active', 'Active'], ['inactive', 'Inactive'], ['all', 'Everyone']], test: (r, v) => v === 'all' || (v === 'active' ? !!r.active : !r.active) },
+					{ key: 'dept', label: 'Department', options: () => [['', 'All'], ['0', '(none)']].concat(lookups.departments.map(d => [String(d.id), d.name])), test: (r, v) => v === '' || String(r.department_id || 0) === v },
+					{ key: 'shift', label: 'Shift', options: () => [['', 'All'], ['0', '(none)']].concat(lookups.shifts.map(x => [String(x.id), x.name])), test: (r, v) => v === '' || String(r.shift_id || 0) === v },
+					{ key: 'pay', label: 'Worker / pay', options: [['', 'All'], ['hourly', 'Hourly'], ['salary', 'Salary'], ['volunteer', 'Volunteer']], test: (r, v) => v === '' || v === (r.volunteer ? 'volunteer' : (r.salaried ? 'salary' : 'hourly')) },
+					{ key: 'flsa', label: 'FLSA', options: [['', 'All'], ['0', 'Non-exempt'], ['1', 'Exempt']], test: (r, v) => v === '' || (!r.volunteer && String(r.ot_exempt ? 1 : 0) === v) },
+					{ key: 'login', label: 'Nextcloud login', options: [['', 'All'], ['yes', 'Linked'], ['no', 'PIN only']], test: (r, v) => v === '' || (v === 'yes') === !!r.uid },
+					{ key: 'pin', label: 'PIN', options: [['', 'All'], ['yes', 'Has PIN'], ['no', 'No PIN']], test: (r, v) => v === '' || (v === 'yes') === !!r.pin },
+				],
+			});
 		// decorate rows after load: patch table via mutation observer is overkill; re-implement columns using lookups instead
 		return h('div', null, h('div', { class: 'row noprint' }, imp), card);
 	}
@@ -525,7 +650,8 @@
 			['admin_group', 'Extra admin group (Nextcloud group id; NC admins are always admins)', 'text'], ['manager_group', 'Manager group (can edit times, approve requests, run reports)', 'text'],
 			['employee_group', 'Employee web-access group (optional: may use the web clock for their own time only). Everyone else can only use the kiosk.', 'text'],
 			['auto_enroll', 'Auto-create an employee record for users in the employee group when they open the app', 'checkbox'], ['employee_view_own', 'Employees may view their own timesheets and reports', 'checkbox'],
-			['idle_logout_minutes', 'Auto-lock this page after N idle minutes (0 = off)', 'number']]],
+			['idle_logout_minutes', 'Auto-lock this page after N idle minutes (0 = off)', 'number'],
+			['hide_inactive', 'Hide inactive employees in pick lists, reports and Who’s in (the People tab can still show them with its Status filter; inactive people never appear on the PIN station)', 'checkbox']]],
 		['Punching', [['require_note', 'Require a note when clocking in', 'checkbox'], ['capture_photo', 'Capture employee photo (webcam) at clock-in', 'checkbox'], ['require_photo', 'Require the photo', 'checkbox'],
 			['capture_geo', 'Record GPS location at punch', 'checkbox'], ['early_punch_minutes', 'Early punch restriction: minutes before shift start (0 = off)', 'number'],
 			['tardy_grace', 'Tardy grace period in minutes (0 = off: any late arrival counts as tardy)', 'number'], ['missed_punch_hours', 'Flag open punches longer than (hours)', 'number']]],
@@ -541,6 +667,9 @@
 			['hours_per_day', 'Hours in a workday (converts leave hours to days)', 'number'], ['leave_year_start', 'Leave year starts (MM-DD)', 'text']]],
 		['Time off', [['leave_days', 'Days counted for time off (0=Sun … 6=Sat, comma-separated)', 'text'], ['leave_start_time', 'Time of day for generated time-off punches', 'time']]],
 		['Email alerts', [['alert_email', 'Send alerts to (comma-separated emails)', 'text'], ['alert_on_punch', 'Alert on every clock in/out', 'checkbox'], ['alert_on_timeoff', 'Alert on new time-off requests', 'checkbox'], ['alert_weekly_hours', 'Alert when weekly hours exceed (0 = off)', 'number']]],
+		['QuickBooks export', [['qb_name_format', 'Employee names in the export', 'select', [['as_is', 'As entered here (e.g. Jane Doe)'], ['last_first', 'Last, First (Doe, Jane)']]],
+			['qb_item_reg', 'Payroll item: regular hours', 'text'], ['qb_item_ot', 'Payroll item: overtime', 'text'], ['qb_item_dt', 'Payroll item: double time', 'text'], ['qb_item_holiday', 'Payroll item: holiday', 'text'],
+			['qb_item_vac', 'Payroll item: vacation', 'text'], ['qb_item_sick', 'Payroll item: sick', 'text'], ['qb_item_pers', 'Payroll item: personal / floating', 'text'], ['qb_item_oth', 'Payroll item: other paid leave', 'text']]],
 		['Public PIN station', [['kiosk_enabled', 'Enable the public PIN station page', 'checkbox'], ['kiosk_title', 'Page title', 'text'], ['kiosk_allow_timeoff', 'Allow time-off requests from the station', 'checkbox'], ['kiosk_allow_timechange', 'Allow time-change (missed / wrong punch) requests from the station', 'checkbox'],
 			['kiosk_allow_tips', 'Allow tip entry from the station', 'checkbox'], ['kiosk_show_hours', 'Show hours and balances at the station', 'checkbox']]],
 	];
@@ -578,7 +707,7 @@
 			crud('adjustments', 'Leave adjustments & payouts', [['emp', 'Employee'], ['type', 'Type'], ['date', 'Date'], ['hours', 'Hours (+/−)'], ['note', 'Note']],
 				() => [{ key: 'employee_id', label: 'Employee', type: 'select', options: opts(lookups.employees, e => e.name, '— choose —'), num: true }, { key: 'type', label: 'Leave type', type: 'select', options: (me.timeoff_types || []).filter(t => t.tracked).map(t => [t.key, t.label]) },
 					{ key: 'date', label: 'Effective date', type: 'date' }, { key: 'hours', label: 'Hours (negative to deduct / pay out)', type: 'number', step: '0.25' }, { key: 'note', label: 'Note' }],
-				{ type: 'vacation', date: ymd(new Date()) }, 'Opening balances when migrating, bonuses, corrections, cash-outs (use a negative number).', r => ({ emp: (lookups.employees.find(e => e.id === r.employee_id) || {}).name || '' })),
+				{ type: 'vacation', date: ymd(new Date()) }, 'Opening balances when migrating, bonuses, corrections, cash-outs (use a negative number).', r => ({ emp: (lookups.allEmployees.find(e => e.id === r.employee_id) || {}).name || '' })),
 			crud('messages', 'Punch messages', [['text', 'Message'], ['employee_id', 'Employee id (0 = everyone)'], ['active', 'Active']], () => [{ key: 'text', label: 'Message shown at punch time', type: 'textarea' }, { key: 'employee_id', label: 'Employee', type: 'select', options: opts(lookups.employees, e => e.name, 'Everyone'), num: true }, { key: 'active', label: 'Active', type: 'checkbox' }], { active: true }));
 		return box;
 	}

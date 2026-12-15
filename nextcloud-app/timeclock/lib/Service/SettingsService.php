@@ -19,6 +19,7 @@ class SettingsService {
 		'manager_group' => '',
 		'employee_view_own' => true,
 		'idle_logout_minutes' => 0,
+		'hide_inactive' => true,
 		// punching
 		'require_note' => false,
 		'capture_photo' => false,
@@ -57,6 +58,16 @@ class SettingsService {
 		'alert_on_punch' => false,
 		'alert_on_timeoff' => true,
 		'alert_weekly_hours' => 0.0,
+		// QuickBooks export: payroll item names must match QuickBooks exactly
+		'qb_name_format' => 'as_is',
+		'qb_item_reg' => 'Hourly Rate',
+		'qb_item_ot' => 'Overtime Rate',
+		'qb_item_dt' => 'Double-time Rate',
+		'qb_item_holiday' => 'Holiday Hourly Rate',
+		'qb_item_vac' => 'Vacation Hourly Rate',
+		'qb_item_sick' => 'Sick Hourly Rate',
+		'qb_item_pers' => 'Personal Hourly Rate',
+		'qb_item_oth' => 'Other Leave Hourly Rate',
 		// public station
 		'kiosk_enabled' => false,
 		'kiosk_token' => '',
