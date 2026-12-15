@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.4
+- **New Statements tab – one page per employee.** Tick any number of people (or filter by department, include inactive), pick the dates, and press *Build statements*. Each person gets their own page with regular / overtime / double-time / holiday / time-off hours, daily totals, optionally every punch, and a **time-off table: leave gained, used and balance (hours and days) plus pending/scheduled** for vacation, sick, personal and every other tracked type, as of the period end. **Print** puts one person per page; **PDF (all)** saves one file with a page break between people. Report-only users can use it; everyone else, when "employees may view their own reports" is on, sees only their own statement. Works in the Nextcloud app and the desktop app (new `GET /api/statements`). Pay and cost are not shown on statements.
+- **Who's in → Clock in:** administrators and managers get a *Clock in* button on every person who is out (choose the job, add a note), next to the existing *Clock out*.
+- **Scrolling / Back fixes:** on the PIN station the "My hours" page no longer traps scrolling in an inner box, and every sub-screen has a *← Back* bar pinned at the top. The signed-in Nextcloud page's scroll area now always has a bounded height so long timesheets and reports scroll.
+
 ## 1.4.3
 - **Setup → General (access):** administrator users and report-only users are picked from the server's active Nextcloud accounts (shown with their Time Clock name) instead of typing user ids; remove someone with ×. The admin, manager, report-only and employee groups are picked from a list of Nextcloud groups with member counts. Existing settings are kept (ids that no longer match an account are marked "not found"). The desktop app keeps plain text fields.
 

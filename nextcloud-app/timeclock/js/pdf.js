@@ -28,8 +28,10 @@
 	}
 	const isNum = s => /^-?[$]?[\d,]+(\.\d+)?%?$/.test(s);
 
-	function build(rep) {
-		const maxCols = Math.max(0, ...(rep.tables || []).map(t => t.columns.length));
+	function build(rep0) {
+		let rep = rep0;
+		const secs = rep.sections && rep.sections.length ? rep.sections : [rep]; // several sections = one page break between each
+		const maxCols = Math.max(0, ...secs.flatMap(sc => (sc.tables || []).map(t => t.columns.length)));
 		const land = rep.landscape ?? maxCols > 7;
 		const PW = land ? 792 : 612, PH = land ? 612 : 792, M = 40, BOTTOM = 46;
 		const pages = [];
@@ -40,6 +42,7 @@
 		const fillRect = (x, yy, w, hh, g) => ops.push(`${g} g ${x.toFixed(2)} ${yy.toFixed(2)} ${w.toFixed(2)} ${hh.toFixed(2)} re f 0 g`);
 		const need = hh => { if (y - hh < BOTTOM) { newPage(); return true; } return false; };
 
+		secs.forEach((rep, si) => {
 		newPage();
 		text(M, y - 16, fit(clean(rep.title || 'Report'), PW - 2 * M, 16, true), 16, true); y -= 24;
 		if (rep.subtitle) { text(M, y - 11, fit(clean(rep.subtitle), PW - 2 * M, 10), 10, false, true); y -= 18; }
@@ -86,6 +89,7 @@
 			line(M, y, M + tw, y);
 			y -= 14;
 		}
+		});
 		// footers
 		const stamp = 'Generated ' + new Date().toLocaleString();
 		pages.forEach((p, i) => {

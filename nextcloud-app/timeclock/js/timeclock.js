@@ -467,11 +467,19 @@
 			const nIn = d.rows.filter(r => r.status === 'IN').length;
 			box.replaceChildren(h('h2', null, `Who is in now (${nIn} of ${d.rows.length})`),
 				table([['employee', 'Employee'], ['st', 'Status'], ['since', 'Since'], ['job', 'Job'], ['elapsed', 'Hours on clock']], rows, {
-					actions: r => r.status === 'IN' ? h('button', { class: 'btn small', onclick: safe(async () => {
+					actions: r => !isMgr() ? null : r.status === 'IN' ? h('button', { class: 'btn small', onclick: safe(async () => {
 						const e = lookups.allEmployees.find(x => x.name === r.employee);
 						if (!confirm('Clock out ' + r.employee + ' now?')) return;
 						await api('POST', '/punch/forceout', { employee_id: e.id }); load();
-					}) }, 'Clock out') : null }));
+					}) }, 'Clock out') : h('button', { class: 'btn small', onclick: () => {
+						const e = lookups.allEmployees.find(x => x.name === r.employee);
+						if (!e) return;
+						modal('Clock in – ' + r.employee, [
+							lookups.jobs.length ? { key: 'job_id', label: 'Job', type: 'select', options: opts(lookups.jobs, j => j.name), num: true } : null,
+							{ key: 'note', label: 'Note (optional)' },
+						].filter(Boolean), { job_id: e.job_id || 0, note: '' },
+						async v => { await api('POST', '/punch/in', { employee_id: e.id, job_id: v.job_id || 0, note: v.note || '' }); toast(r.employee + ' clocked in'); load(); }, 'Clock in');
+					} }, 'Clock in') }));
 		});
 		load();
 		const iv = setInterval(() => { if (!box.isConnected) clearInterval(iv); else load(); }, 30000);
@@ -878,6 +886,86 @@
 		return box;
 	}
 
+	/* ---- employee statements: one printable page per person (hours + leave gained / used / balance) ---- */
+	function stmtLeaveRows(lv, vol) {
+		if (vol) return [];
+		return Object.values(lv.types).filter(t => t.tracked ? (t.method !== 'none' || t.balance || t.used || t.gained || t.pending || t.scheduled) : (t.used || t.scheduled || t.pending)).map(t => ({
+			type: t.label, open: t.tracked ? fmtH(t.opening) : '', gained: t.tracked ? fmtH(t.gained) : '', used: fmtH(t.used),
+			bal: t.tracked ? fmtH(t.balance) : '', days: t.tracked ? fmtH(t.days) : '', pend: fmtH((t.pending || 0) + (t.scheduled || 0)),
+		}));
+	}
+	const STMT_LEAVE_COLS = [['type', 'Leave type'], ['open', 'Start of year (h)'], ['gained', 'Gained (h)'], ['used', 'Used (h)'], ['bal', 'Balance (h)'], ['days', 'Balance (days)'], ['pend', 'Pending/scheduled (h)']];
+	const STMT_DAY_COLS = [['date', 'Date'], ['reg', 'Regular', 1], ['ot', 'OT', 1], ['dt', 'DT', 1], ['holiday', 'Holiday', 1], ['leave', 'Time off', 1], ['total', 'Total', 1], ['holiday_name', '']];
+	const STMT_PUNCH_COLS = [['in_s', 'In'], ['out_s', 'Out'], ['hrs', 'Hours', 1], ['job', 'Job'], ['source', 'Source'], ['note', 'Note']];
+
+	function stmtModel(s, from, to, full) {
+		const t = s.summary.totals, e = s.employee, lv = s.leave;
+		const punches = s.punches.map(p => ({ in_s: fmtDT(p.clock_in), out_s: p.clock_out ? fmtDT(p.clock_out) : 'OPEN', hrs: ((p.clock_out || Date.now() / 1000) - p.clock_in) / 3600,
+			job: p.job, source: p.source, note: p.note }));
+		return {
+			name: e.name, vol: e.volunteer, period: from + ' to ' + to,
+			totals: [['Regular', t.reg], ['Overtime', t.ot], ['Double time', t.dt], ['Holiday', t.holiday], ['Time off', t.leave], ['Total', t.total]].map(([l, v]) => [l, fmtH(v)]),
+			leave: stmtLeaveRows(lv, e.volunteer), year: lv.leave_year, days: Object.values(s.summary.days).filter(d => full || d.total || d.leave || d.holiday), punches, full,
+		};
+	}
+
+	function stmtEl(m) {
+		return h('div', { class: 'stmt card' },
+			h('h2', null, 'Statement – ' + m.name), h('p', { class: 'muted' }, m.period),
+			h('div', { class: 'grid' }, m.totals.map(([l, v]) => h('div', { class: 'card' }, h('div', { class: 'stat' }, v), h('div', { class: 'stat-l' }, l + ' (h)')))),
+			m.vol ? h('p', { class: 'muted' }, 'Volunteer – hours are tracked; no leave accrues.') : null,
+			m.leave.length ? h('div', null, h('h3', null, `Time off – leave year ${m.year} (balances as of ${m.period.split(' to ')[1]})`), table(STMT_LEAVE_COLS, m.leave)) : null,
+			h('h3', null, 'Daily totals'), table(STMT_DAY_COLS, m.days),
+			m.full ? h('div', null, h('h3', null, 'Punches'), table(STMT_PUNCH_COLS, m.punches.map(p => Object.assign({}, p, { hrs: fmtH(p.hrs) })))) : null);
+	}
+
+	function stmtPdfSection(m) {
+		return { title: 'Statement – ' + m.name, subtitle: m.period + (m.vol ? ' · volunteer' : ''), summary: m.totals,
+			tables: [m.leave.length ? pdfTable(`Time off - leave year ${m.year} (balances as of ${m.period.split(' to ')[1]})`, STMT_LEAVE_COLS, m.leave) : null,
+				pdfTable('Daily totals', STMT_DAY_COLS, m.days), m.full ? pdfTable('Punches', STMT_PUNCH_COLS, m.punches) : null].filter(Boolean) };
+	}
+
+	async function viewStatements() {
+		const rg = ranges(me.settings.week_start);
+		const st = viewStatements.st || (viewStatements.st = { from: rg['This pay period'][0], to: rg['This pay period'][1], ids: new Set(), dept: 0, inactive: false, full: false });
+		const out = h('div'), pick = h('div', { class: 'namelist stmt-pick' });
+		let models = [];
+		const staff = () => (lookups.allEmployees || []).filter(e => st.inactive || e.active);
+		const drawPick = () => {
+			pick.replaceChildren(...staff().filter(e => !st.dept || e.department_id === st.dept).map(e => h('label', { class: 'stmt-row' },
+				h('input', Object.assign({ type: 'checkbox', onchange: ev => { ev.target.checked ? st.ids.add(e.id) : st.ids.delete(e.id); count.textContent = st.ids.size + ' selected'; } }, st.ids.has(e.id) ? { checked: true } : {})),
+				' ' + e.name + (e.volunteer ? ' (volunteer)' : '') + (e.active ? '' : ' (inactive)'))));
+			count.textContent = st.ids.size + ' selected';
+		};
+		const count = h('span', { class: 'muted' });
+		const setAll = on => { staff().filter(e => !st.dept || e.department_id === st.dept).forEach(e => { on ? st.ids.add(e.id) : st.ids.delete(e.id); }); drawPick(); };
+		const run = safe(async () => {
+			const own = !isRep();
+			if (!own && !st.ids.size) { toast('Tick at least one employee.', true); return; }
+			const d = await api('GET', '/statements', { from: st.from, to: st.to, employee_ids: own ? '' : [...st.ids].join(',') });
+			models = d.statements.map(s => stmtModel(s, d.from, d.to, st.full));
+			out.replaceChildren(...(models.length ? models.map(stmtEl) : [h('p', { class: 'muted' }, 'Nothing to show.')]));
+			toast(models.length + ' statement' + (models.length === 1 ? '' : 's') + ' ready');
+		});
+		const body = h('div', null, h('div', { class: 'card noprint' },
+			h('p', { class: 'muted' }, isRep() ? 'Tick the people you want, then press Build. Each person gets their own page (hours, overtime, and time off gained, used and remaining), ready to print or save as one PDF.' : 'Your own hours and time-off balances for the dates below.'),
+			h('div', { class: 'row' },
+				h('label', null, 'From', h('input', { type: 'date', value: st.from, onchange: e => { st.from = e.target.value; } })),
+				h('label', null, 'To', h('input', { type: 'date', value: st.to, onchange: e => { st.to = e.target.value; } })),
+				h('label', null, 'Detail', h('select', { value: st.full ? 'full' : 'sum', onchange: e => { st.full = e.target.value === 'full'; } }, h('option', { value: 'sum' }, 'Summary (days + leave)'), h('option', { value: 'full' }, 'Full (adds every punch)')))),
+			h('div', { class: 'row' }, Object.entries(rg).map(([l, [f, t]]) => h('button', { class: 'btn small', onclick: () => { st.from = f; st.to = t; render(); } }, l))),
+			isRep() ? h('div', null,
+				h('div', { class: 'row' },
+					h('label', null, 'Department', h('select', { value: String(st.dept), onchange: e => { st.dept = +e.target.value; drawPick(); } }, h('option', { value: '0' }, 'All'), lookups.departments.map(d => h('option', { value: String(d.id) }, d.name)))),
+					h('label', null, h('input', Object.assign({ type: 'checkbox', onchange: e => { st.inactive = e.target.checked; drawPick(); } }, st.inactive ? { checked: true } : {})), ' Include inactive'),
+					h('button', { class: 'btn small', onclick: () => setAll(true) }, 'Select all shown'), h('button', { class: 'btn small', onclick: () => setAll(false) }, 'Clear shown'), count), pick) : null,
+			h('div', { class: 'row' }, h('button', { class: 'primary', onclick: run }, 'Build statements'),
+				h('button', { class: 'btn', onclick: () => models.length ? window.print() : toast('Build the statements first.', true) }, '🖨 Print (one page each)'),
+				h('button', { class: 'btn', onclick: () => models.length ? savePdf({ title: 'Employee statements', sections: models.map(stmtPdfSection) }, `statements-${st.from}_${st.to}.pdf`) : toast('Build the statements first.', true) }, '⬇ PDF (all)'))), out);
+		drawPick();
+		return body;
+	}
+
 	/* ---------------- shell ---------------- */
 	const TABS = () => [
 		['clock', 'Clock', viewClock, !me.desktop && !reportOnly()],
@@ -885,6 +973,7 @@
 		['timeoff', 'Time off', viewTimeoff, !reportOnly()],
 		['tips', 'Tips', viewTips, !reportOnly()],
 		['whosin', "Who's in", viewWhosin, isRep()],
+		['statements', 'Statements', viewStatements, isRep() || me.settings.employee_view_own],
 		['reports', 'Reports', viewReports, isRep() || me.settings.employee_view_own],
 		['people', 'People', viewPeople, isAdmin()],
 		['data', 'Data', viewData, isAdmin()],

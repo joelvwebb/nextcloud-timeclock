@@ -446,10 +446,12 @@
 
 	function render() {
 		const views = { login: viewLogin, menu: viewMenu, clockform: viewClockForm, timeoff: viewTimeoff, timechange: viewTimechange, tips: viewTips, hours: viewHours, done: viewDone };
-		root.replaceChildren(
+		root.replaceChildren(...[
+			// a Back button that stays at the top while the page scrolls (the one at the bottom is far away on long lists)
+			screen !== 'login' && screen !== 'menu' && screen !== 'done' ? h('div', { class: 'topbar' }, h('button', { class: 'btn', onclick: () => { screen = 'menu'; result = null; render(); window.scrollTo(0, 0); } }, '← Back')) : null,
 			h('div', { class: 'panel' }, h('h1', null, cfg.title), clockEl, dateEl),
 			views[screen](),
-		);
+		].filter(Boolean));
 		if (stream && stream.video) root.append(stream.video);
 		tick();
 	}

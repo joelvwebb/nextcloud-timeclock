@@ -120,6 +120,59 @@ class ApiController extends BaseController {
 		});
 	}
 
+	/**
+	 * Printable per-employee statements: hours for the period plus the leave year's gained / used / balance
+	 * (as of the period end). Reporters and managers may ask for any employees; everyone else gets only their own.
+	 */
+	#[NoAdminRequired]
+	public function statements(string $from = '', string $to = '', string $employee_ids = ''): DataResponse {
+		return $this->guard(function () use ($from, $to, $employee_ids) {
+			$from = $from ?: $this->calc->weekStart($this->calc->today());
+			$to = $to ?: $this->calc->today();
+			if ($this->calc->parseDate($to) < $this->calc->parseDate($from)) {
+				throw new UserError('The end date is before the start date.');
+			}
+			if ($this->access->isReporter($this->userId)) {
+				$ids = array_values(array_unique(array_filter(array_map('intval', explode(',', $employee_ids)))));
+				if (!$ids) {
+					throw new UserError('Choose at least one employee.');
+				}
+				if (count($ids) > 400) {
+					throw new UserError('Choose 400 employees or fewer at a time.');
+				}
+				$emps = [];
+				foreach ($ids as $id) {
+					if ($e = $this->repo->one('employees', $id)) {
+						$emps[] = $e;
+					}
+				}
+			} else {
+				if (!$this->settings->get()['employee_view_own']) {
+					throw new UserError('Not allowed.', 403);
+				}
+				$emps = [$this->target(0)];
+			}
+			$f = $this->calc->parseDate($from)->getTimestamp();
+			$t = $this->calc->parseDate($to)->modify('+1 day')->getTimestamp();
+			$out = [];
+			foreach ($emps as $e) {
+				$punches = [];
+				foreach ($this->repo->all('punches', [['employee_id', '=', $e['id']], ['clock_in', '>=', $f], ['clock_in', '<', $t]], 'clock_in') as $p) {
+					$punches[] = [
+						'clock_in' => $p['clock_in'], 'clock_out' => $p['clock_out'], 'job' => $this->clock->jobName($p['job_id']),
+						'source' => $p['source'], 'note' => $p['note'], 'edited' => $p['edited'],
+					];
+				}
+				$out[] = [
+					'employee' => ['id' => $e['id'], 'name' => $e['name'], 'volunteer' => !empty($e['volunteer'])],
+					'punches' => $punches, 'summary' => $this->calc->compute($e, $from, $to),
+					'leave' => $this->ledger->balances($e, $to),
+				];
+			}
+			return ['from' => $from, 'to' => $to, 'statements' => $out];
+		});
+	}
+
 	#[NoAdminRequired]
 	public function photo(int $id): DataResponse {
 		return $this->guard(function () use ($id) {

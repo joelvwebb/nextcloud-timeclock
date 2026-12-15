@@ -51,6 +51,8 @@ Details and the exact maths: [docs/PAY-AND-LEAVE-RULES.md](docs/PAY-AND-LEAVE-RU
 
 ![Leave balances report](docs/screenshots/report-leave-balances.png)
 
+**Employee statements** – a *Statements* tab builds one printable page per person (hours, overtime, and vacation / sick / personal time gained, used and remaining) for any selection of staff, as paper or a single PDF.
+
 **Reports (18)** – payroll register (by pay code) and summary, timecards, overtime analysis, holiday pay, leave balances,
 leave ledger by year, exceptions & edits, daily detail, punchcard, attendance, tardy, job cost, department cost, who's
 in, missed punches, tip diary, audit trail. Every report exports to **CSV (Excel)**, a real **PDF** file and **Print**; payroll hours export to **QuickBooks** (Desktop .iif or CSV).

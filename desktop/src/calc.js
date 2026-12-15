@@ -258,12 +258,12 @@ function ledger(db, emp, asOf) {
 }
 
 /** Current leave-year summary per type, with day equivalents (same shape as the PHP LeaveLedger::balances). */
-function balances(db, emp) {
-	const l = ledger(db, emp);
+function balances(db, emp, asOf) {
+	const l = ledger(db, emp, asOf);
 	const pending = {};
 	db.all('timeoff', r => r.employee_id === emp.id && r.status === 'pending').forEach(r => { pending[r.type] = (pending[r.type] || 0) + r.hours_total; });
 	const hpd = Math.max(0.01, +db.settings.hours_per_day);
-	const thisYear = leaveYearOf(db, today(db));
+	const thisYear = leaveYearOf(db, asOf || today(db));
 	const types = {};
 	for (const [k, meta] of Object.entries(LEAVE_TYPES)) {
 		const cur = l[k].years.find(y => y.year === thisYear) || { opening: 0, accrued: 0, adjusted: 0, used: 0, forfeited: 0 };

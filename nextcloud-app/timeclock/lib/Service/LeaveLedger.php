@@ -263,14 +263,14 @@ class LeaveLedger {
 	}
 
 	/** Compact per-type summary for the current leave year, with day equivalents. */
-	public function balances(array $emp): array {
-		$l = $this->compute($emp);
+	public function balances(array $emp, ?string $asOf = null): array {
+		$l = $this->compute($emp, $asOf);
 		$hpd = max(0.01, (float)$this->settings->get()['hours_per_day']);
 		$pending = [];
 		foreach ($this->repo->all('timeoff', [['employee_id', '=', (int)$emp['id']], ['status', '=', 'pending']]) as $r) {
 			$pending[$r['type']] = ($pending[$r['type']] ?? 0) + $r['hours_total'];
 		}
-		$thisYear = $this->leaveYearOf($this->calc->today());
+		$thisYear = $this->leaveYearOf($asOf ?? $this->calc->today());
 		$types = [];
 		foreach (self::TYPES as $k => $meta) {
 			$cur = ['opening' => 0.0, 'accrued' => 0.0, 'adjusted' => 0.0, 'used' => 0.0, 'forfeited' => 0.0];

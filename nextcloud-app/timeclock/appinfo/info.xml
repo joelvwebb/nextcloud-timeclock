@@ -5,7 +5,7 @@
 	<name>Time Clock</name>
 	<summary>Employee time clock with PIN punch page, overtime rules, PTO, jobs, tips and payroll reports</summary>
 	<description><![CDATA[A full employee time clock for Nextcloud: web clock, public PIN/badge punch page (kiosk), jobs, departments, shifts, daily/weekly/7th-day overtime, rounding, auto break deduction, holidays, vacation and sick accrual, time-off requests and approvals, tips diary, email alerts, audit trail, and reports with CSV/PDF export.]]></description>
-	<version>1.4.3</version>
+	<version>1.4.4</version>
 	<licence>agpl</licence>
 	<author>Time Clock</author>
 	<namespace>TimeClock</namespace>

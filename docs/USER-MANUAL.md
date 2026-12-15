@@ -254,6 +254,16 @@ The full rules with worked examples are in `docs/PAY-AND-LEAVE-RULES.md`.
    **This month**, **Last month**, **Last 14 days**.
 3. Optionally limit to one **Employee** or **Department**, then press **Run**.
 
+## 7.1a Employee statements (one page per person)
+
+Open **Statements** to give each person their own printout of hours and time off.
+
+1. Choose the dates (or a quick button such as **Last pay period**) and the **Detail**: *Summary* (daily totals and time off) or *Full* (adds every punch).
+2. Tick the people you want. Use **Department**, **Include inactive**, **Select all shown** and **Clear shown** to pick quickly.
+3. Press **Build statements**, check the pages, then **Print (one page each)** or **PDF (all)** (one file, one person per page).
+
+Each page shows regular, overtime, double-time, holiday and time-off hours, the daily totals, and a **time-off table with leave gained, used and the remaining balance (hours and days)** for vacation, sick, personal and the other leave types, as of the last date chosen. Volunteers show hours only. Pay rates and costs are never printed on statements. Report-only users can build statements for anyone; an employee who is allowed to see their own reports sees only their own.
+
 ## 7.2 The reports
 
 | Report | Use it for |

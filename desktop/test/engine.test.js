@@ -346,6 +346,28 @@ function fresh(file = 'a.json') {
 		assert.strictEqual(db.d.outbox.length, 0);
 	});
 
+	await test('statements: one section per person with hours and leave gained / used / balance', async () => {
+		const { ok, call } = fresh();
+		const a = await ok('POST', '/api/entity/employees', { name: 'Ann', pin: '1111', hourly_rate: 20, hire_date: '2026-01-01' });
+		const b = await ok('POST', '/api/entity/employees', { name: 'Bob', pin: '2222', volunteer: 1 });
+		await ok('PUT', `/api/employees/${a.id}/leave`, { rules: [{ type: 'vacation', method: 'hourly', rate: 0.05, annual: 0, cap: 0, carry: 0, wait_days: 0 }] });
+		const day = Date.UTC(2026, 2, 3, 9) / 1000;
+		await ok('POST', '/api/punches', { employee_id: a.id, clock_in: day, clock_out: day + 8 * 3600, reason: 't' });
+		await ok('POST', '/api/punches', { employee_id: b.id, clock_in: day, clock_out: day + 4 * 3600, reason: 't' });
+		const r = await ok('GET', `/api/statements?from=2026-03-01&to=2026-03-07&employee_ids=${a.id},${b.id},${a.id}`);
+		assert.strictEqual(r.statements.length, 2); // duplicate id collapsed
+		const sa = r.statements[0], sb = r.statements[1];
+		assert.strictEqual(sa.employee.name, 'Ann');
+		assert.strictEqual(Math.round(sa.summary.totals.total * 100) / 100, 8);
+		assert.strictEqual(sa.punches.length, 1);
+		assert.strictEqual(sa.leave.leave_year, 2026);
+		assert.strictEqual(Math.round(sa.leave.types.vacation.balance * 100) / 100, 0.4); // 8 h x 0.05, as of the period end
+		assert.strictEqual(sb.employee.volunteer, true);
+		assert.strictEqual(sb.leave.types.vacation.balance, 0); // volunteers accrue nothing
+		assert.strictEqual((await call('GET', '/api/statements?from=2026-03-01&to=2026-03-07')).status, 400); // nobody chosen
+		assert.strictEqual((await call('GET', `/api/statements?from=2026-03-08&to=2026-03-01&employee_ids=${a.id}`)).status, 400);
+	});
+
 	await test('password fallback without OS keyring; plain http to a remote host is refused', async () => {
 		const { desktop, db } = fresh();
 		desktop.saveConfig({ url: 'https://x.example', user: 'u', password: 'secret' });

@@ -1,6 +1,6 @@
 .tc { --tc-gap: 12px; color: var(--color-main-text); font-size: 14px; }
 /* Nextcloud's #content has a fixed height and hides overflow, so the app provides its own scrolling area. */
-#tc-scroll { width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+#tc-scroll { width: 100%; height: 100%; max-height: calc(100vh - var(--header-height, 50px)); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 #tc-root { padding: 12px 20px 60px; max-width: 1200px; margin: 0 auto; box-sizing: border-box; }
 .tc h2 { font-size: 20px; margin: 18px 0 10px; }
 .tc h3 { font-size: 16px; margin: 14px 0 8px; }
@@ -44,7 +44,10 @@
 
 /* Public PIN station */
 html:has(#tc-station), body:has(#tc-station) { margin: 0; min-height: 100vh; width: 100%; background: var(--color-primary-element, #0082c9); overflow-y: auto; }
-body:has(#tc-station) { display: block; position: static; }
+html:has(#tc-station) { height: auto; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+body:has(#tc-station) { display: block; position: static; height: auto; overflow: visible; }
+.tc-station .topbar { position: sticky; top: 0; z-index: 5; margin: -16px -16px 12px; padding: 10px 16px; background: var(--color-primary-element, #0082c9); }
+.tc-station .topbar button { width: 100%; font-size: 18px; padding: 12px; cursor: pointer; }
 .tc-station, .tc-station * { box-sizing: border-box; }
 .tc-station { width: 100%; max-width: 560px; min-width: 0; margin: 0 auto; padding: 16px; color: var(--color-main-text, #222); font-family: var(--font-face, system-ui, sans-serif); }
 .tc-station .panel { background: var(--color-main-background); border-radius: 16px; padding: 20px; box-shadow: 0 4px 24px rgba(0,0,0,.25); margin-bottom: 14px; }
@@ -75,6 +78,9 @@ body:has(#tc-station) { display: block; position: static; }
 .tc-station video { display: none; }
 
 @media print {
+	#tc-scroll { height: auto; max-height: none; overflow: visible; }
+	.stmt { page-break-after: always; break-after: page; box-shadow: none; border: 0; }
+	.stmt:last-child { page-break-after: auto; break-after: auto; }
 	#header, #app-navigation, .tabs, .noprint, button, .tc-toast { display: none !important; }
 	.tc table { font-size: 11px; }
 }
@@ -121,8 +127,7 @@ body:has(#tc-station) { display: block; position: static; }
 .tc-station .hours-head label { margin: 0; min-width: 200px; }
 .tc-station .hours-box .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .tc-station .hours-box .row label { flex: 1 1 140px; }
-.tc-station .hours-scroll { max-height: calc(100vh - 360px); min-height: 220px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-right: 4px; }
-.tc-station .hours-scroll th { position: sticky; top: 0; background: var(--color-main-background, #fff); }
+.tc-station .hours-scroll { padding-right: 4px; } /* the page itself scrolls: no scroll box inside the page */
 .tc-station .stat-row { display: flex; flex-wrap: wrap; gap: 18px; justify-content: space-around; text-align: center; margin: 6px 0; }
 
 /* Setup → access pickers */
@@ -131,3 +136,6 @@ body:has(#tc-station) { display: block; position: static; }
 #tc-root .tc-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--color-primary-element-light, #e6f0fa); font-size: 13px; }
 #tc-root .tc-chip button { border: 0; background: transparent; cursor: pointer; font-size: 15px; line-height: 1; padding: 2px 6px; min-height: 0; border-radius: 999px; }
 #tc-root .tc-chip button:hover { background: rgba(0,0,0,.1); }
+
+.stmt-pick{display:block;max-height:260px;overflow-y:auto;margin:6px 0 10px}
+.stmt-pick .stmt-row{display:block;padding:3px 4px}

@@ -171,6 +171,20 @@ function createRouter({ db, desktop }) {
 			.map(p => { const o = Object.assign({}, p, { has_photo: !!p.photo, job: svc.jobName(db, p.job_id) }); delete o.photo; return o; });
 		return { employee: { id: e.id, name: e.name }, punches, summary: calc.compute(db, e, from, to) };
 	});
+	add('GET', '/api/statements', q => {
+		const from = q.from || calc.weekStart(db, calc.today(db)), to = q.to || calc.today(db);
+		if (to < from) throw new UserError('The end date is before the start date.');
+		const ids = [...new Set(String(q.employee_ids || '').split(',').map(x => +x).filter(Boolean))];
+		if (!ids.length) throw new UserError('Choose at least one employee.');
+		const f = U.dayStart(from, zone()), t = U.dayStart(U.addDays(to, 1), zone());
+		const statements = ids.map(id => db.one('employees', id)).filter(Boolean).map(e => ({
+			employee: { id: e.id, name: e.name, volunteer: !!e.volunteer },
+			punches: db.all('punches', p => p.employee_id === e.id && p.clock_in >= f && p.clock_in < t).sort((a, b) => a.clock_in - b.clock_in)
+				.map(p => ({ clock_in: p.clock_in, clock_out: p.clock_out, job: svc.jobName(db, p.job_id), source: p.source, note: p.note, edited: p.edited })),
+			summary: calc.compute(db, e, from, to), leave: calc.balances(db, e, to),
+		}));
+		return { from, to, statements };
+	});
 	add('GET', '/api/punches/:id/photo', q => { const p = db.one('punches', +q.id); if (!p) throw new UserError('Not found', 404); return { photo: p.photo }; });
 
 	const checkLock = ts => { if (calc.isLocked(db, ts)) throw new UserError(`This pay period is locked (through ${db.settings.lock_through}). Change the lock date in Setup to edit it.`, 403); };

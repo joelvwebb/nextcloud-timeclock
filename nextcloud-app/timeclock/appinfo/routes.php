@@ -25,6 +25,7 @@ return ['routes' => [
 	['name' => 'api#forceOut', 'url' => '/api/punch/forceout', 'verb' => 'POST'],
 	['name' => 'api#whosin', 'url' => '/api/whosin', 'verb' => 'GET'],
 	['name' => 'api#punches', 'url' => '/api/punches', 'verb' => 'GET'],
+	['name' => 'api#statements', 'url' => '/api/statements', 'verb' => 'GET'],
 	['name' => 'api#createPunch', 'url' => '/api/punches', 'verb' => 'POST'],
 	['name' => 'api#photo', 'url' => '/api/punches/{id}/photo', 'verb' => 'GET', 'requirements' => $id],
 	['name' => 'api#updatePunch', 'url' => '/api/punches/{id}', 'verb' => 'PUT', 'requirements' => $id],
