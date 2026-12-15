@@ -12,7 +12,7 @@ Electron app for Windows and Linux: a complete offline time clock that syncs wit
 
 ```bash
 npm install
-npm test                  # 36 shared scenarios + engine tests
+npm test                  # 41 shared scenarios + engine tests
 npm start                 # run
 npm run dist:linux        # dist/*.deb
 npm run dist:win          # dist/*.exe

@@ -69,8 +69,10 @@ function compute(db, emp, from, to, nowTs) {
 	const shift = emp.shift_id ? db.one('shifts', emp.shift_id) : null;
 	const diff = shift ? +shift.pay_diff : 0;
 	const rate = +emp.hourly_rate || 0;
-	const salaried = !!emp.salaried;
-	const exempt = salaried || !!emp.ot_exempt;
+	const volunteer = !!emp.volunteer;
+	const salaried = !volunteer && !!emp.salaried;
+	// FLSA: exempt staff are never paid overtime. Volunteers are unpaid, so no pay buckets apply to their hours.
+	const exempt = volunteer || !!emp.ot_exempt;
 	const d1 = +s.daily_ot1 > 0 ? +s.daily_ot1 : Infinity;
 	const d2 = +s.daily_ot2 > 0 ? +s.daily_ot2 : Infinity;
 	const wlim = +s.weekly_ot > 0 ? +s.weekly_ot : Infinity;
@@ -96,14 +98,14 @@ function compute(db, emp, from, to, nowTs) {
 			const leave = vac + sick + pers + oth;
 			const h = holidays[key] || null;
 			let hol = 0;
-			if (h && !salaried && !emp.no_holiday) {
+			if (h && !salaried && !volunteer && !emp.no_holiday) {
 				let eligible = true;
 				if (parseInt(s.holiday_min_days, 10) > 0 && hire !== '') eligible = U.daysBetween(hire, key) >= parseInt(s.holiday_min_days, 10);
 				hol = eligible ? +h.hours : 0;
 			}
 			const worked = (w + forced) > 0;
 			let callin = 0;
-			if (minPaid > 0 && worked && (w + forced) < minPaid && !exempt) callin = minPaid - (w + forced);
+			if (minPaid > 0 && worked && (w + forced) < minPaid && !exempt && !salaried) callin = minPaid - (w + forced);
 
 			let reg = 0, ot = 0, dt = 0;
 			if (exempt) reg = w;
@@ -122,9 +124,11 @@ function compute(db, emp, from, to, nowTs) {
 
 			if (key >= from && key <= to) {
 				const holWorked = h ? (w + forced) : 0;
-				const prem = (h && !salaried && holMult > 1) ? holWorked * rate * (holMult - 1) : 0;
+				const prem = (h && !salaried && !volunteer && holMult > 1) ? holWorked * rate * (holMult - 1) : 0;
 				const total = reg + ot + dt + hol + leave + callin;
-				const cost = salaried ? (+emp.weekly_salary || 0) / 7
+				// salaried non-exempt: the salary covers regular hours; overtime is paid on top at the regular-rate equivalent
+				const eq = (+emp.weekly_salary || 0) / (wlim < Infinity ? wlim : 40);
+				const cost = volunteer ? 0 : salaried ? (+emp.weekly_salary || 0) / 7 + ot * eq * (+s.ot_mult) + dt * eq * (+s.dt_mult)
 					: reg * rate + ot * rate * (+s.ot_mult) + dt * rate * (+s.dt_mult) + (hol + leave + callin) * rate + (reg + ot + dt) * diff + prem;
 				const vals = { reg, ot, dt, holiday: hol, leave, vac, sick, pers, oth, callin, hol_worked: holWorked, hol_prem: prem, forced, total, cost };
 				const row = { date: key, holiday_name: h ? h.name : '', punches: day.punches };
@@ -175,7 +179,8 @@ function ledger(db, emp, asOf) {
 	const s = db.settings, zone = tz(db);
 	const todayStr = asOf || today(db);
 	const md = /^\d{2}-\d{2}$/.test(String(s.leave_year_start)) ? String(s.leave_year_start) : '01-01';
-	const rules = leaveRules(db, emp.id);
+	const vol = !!emp.volunteer; // volunteers never accrue leave
+	const rules = vol ? {} : leaveRules(db, emp.id);
 	const worked = {}, used = Object.fromEntries(Object.keys(LEAVE_TYPES).map(k => [k, {}]));
 	let first = null;
 	const mark = d => { if (first === null || d < first) first = d; };
@@ -196,7 +201,7 @@ function ledger(db, emp, asOf) {
 		} else { mark(d); worked[d] = (worked[d] || 0) + ((p.clock_out ?? now) - p.clock_in) / 3600; }
 	}
 	const adj = {};
-	for (const a of db.all('adjustments', x => x.employee_id === emp.id)) { (adj[a.type] ||= {})[a.date] = ((adj[a.type] || {})[a.date] || 0) + a.hours; mark(a.date); }
+	for (const a of (vol ? [] : db.all('adjustments', x => x.employee_id === emp.id))) { (adj[a.type] ||= {})[a.date] = ((adj[a.type] || {})[a.date] || 0) + a.hours; mark(a.date); }
 	const hire = U.isYmd(emp.hire_date) ? emp.hire_date : null;
 	let start = hire ?? first ?? todayStr;
 	if (first !== null && first < start) start = first;

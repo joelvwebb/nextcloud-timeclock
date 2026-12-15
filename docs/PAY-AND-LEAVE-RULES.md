@@ -17,9 +17,31 @@ Evaluated per employee, per day and per week (week start and time zone come from
 | Automatic unpaid break deduction after N hours | `break_after_hours`, `break_minutes` |
 | Minimum paid / call-in hours per worked day | `min_paid_hours` |
 | Shift pay differential (extra $/h for a shift, e.g. nights) | per shift |
-| Salaried employees (weekly salary) and overtime-exempt employees | per employee |
+| Salary, FLSA exempt / non-exempt, volunteers | per employee (see below) |
 | Pay periods: weekly, biweekly, semi-monthly, monthly, with anchor date | `pay_period`, `pay_anchor` |
 | Period locking: punches on or before `lock_through` cannot be edited | `lock_through` |
+
+## Worker types, pay basis and FLSA status
+
+Each person has three independent settings (People → Edit):
+
+| Setting | Options | Effect |
+|---|---|---|
+| Worker type | Paid employee / **Volunteer** | Volunteers' hours are tracked (timesheets, who's in, attendance, hours reports) but they are **never paid**: cost is 0, no overtime, holiday or minimum-pay rules apply, and they **accrue no vacation, sick or other leave** (rules and adjustments are ignored; time-off requests are refused). Rate, salary and exemption are cleared. |
+| Pay type | Hourly / Salary | Hourly: hours × rate (+ overtime and holiday rules). Salary: the weekly salary is paid regardless of hours worked. |
+| FLSA overtime status | Non-exempt / Exempt | Non-exempt staff earn overtime under the rules above. Exempt staff never get overtime. **Exempt requires Salary** (salary-basis test) – the app refuses an exempt hourly employee. |
+
+Combinations:
+
+* **Hourly, non-exempt** – the normal case.
+* **Salary, non-exempt** – the salary covers the regular hours; overtime hours are paid **on top**, at 1.5× (the OT
+  multiplier) the regular-rate equivalent = weekly salary ÷ the weekly overtime threshold (40 h by default).
+  Example: salary $700, 45 h worked → $700 + 5 × $17.50 × 1.5 = $831.25.
+* **Salary, exempt** – the salary only; hours are tracked, nothing extra is paid.
+
+The app does not check the federal/state minimum salary thresholds for exemption or decide whether a job qualifies as
+exempt – that is a legal determination for you or your adviser. The payroll register shows a *Pay class* column for every
+person.
 
 ## Holiday pay
 

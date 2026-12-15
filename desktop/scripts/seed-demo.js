@@ -26,6 +26,8 @@ function seed(db) {
 	const tom = E({ name: 'Tom Becker', pin: '4444', department_id: dep.Warehouse, shift_id: night, job_id: job.IN, hourly_rate: 21, hire_date: '2024-09-23' });
 	const aisha = E({ name: 'Aisha Johnson', pin: '5555', department_id: dep.Kitchen, shift_id: day, job_id: job.BK, hourly_rate: 17, no_holiday: 1, hire_date: '2025-10-01' });
 	const luis = E({ name: 'Luis Ortega', pin: '6666', department_id: dep.Delivery, job_id: job.DL, hourly_rate: 19, hire_date: '2025-04-07' });
+	const walt = E({ name: 'Walt Reyes', pin: '8888', department_id: dep['Front counter'], job_id: job.CT, volunteer: 1, hire_date: U.addDays(today, -120) });
+	const dana = E({ name: 'Dana Cho', pin: '9999', department_id: dep.Office, job_id: job.AD, salaried: 1, weekly_salary: 960, ot_exempt: 0, hire_date: '2025-08-11' });
 	const grace = E({ name: 'Grace Kim', pin: '7777', department_id: dep['Front counter'], shift_id: day, job_id: job.CT, hourly_rate: 15.5, hire_date: U.addDays(today, -25) });
 
 	// per-employee leave rules: vacation, sick, personal, floating holiday and comp time
@@ -57,6 +59,8 @@ function seed(db) {
 			punch(james, d, 7, jit(), U.dow(d) === 3 || U.dow(d) === 4 ? 18 : 16, 30 + jit());       // long Wed/Thu -> overtime
 			punch(priya, d, 8, 30 + jit(), 17, jit() * 3, { source: 'web' });
 			punch(luis, d, 9, jit(), 17, 30 + jit());
+			if (isWeekday(d) && U.dow(d) % 2 === 1) punch(walt, d, 10, jit(), 14, jit());
+			punch(dana, d, 8, 15 + jit(), U.dow(d) === 2 ? 19 : 17, 30 + jit(), { source: 'web' });
 			if (i < 18) punch(grace, d, 7, 10 + jit(), 15, jit());
 		}
 		punch(aisha, d, 7, jit(), 12 + (U.dow(d) % 2), 0);

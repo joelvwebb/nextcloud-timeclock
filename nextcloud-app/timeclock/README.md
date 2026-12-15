@@ -39,6 +39,7 @@ rate-limited and brute-force throttled by Nextcloud. The page auto-returns to th
 | Pay rules | Daily OT and double time, weekly OT, 7th-day OT, forced OT punches, rounding (nearest/up/down), automatic break deduction, holidays (optionally counting toward OT), salaried/exempt employees, shift pay differentials |
 | Time off & leave tracking | Per-employee rules for vacation, sick, personal, floating holiday and comp time (hourly accrual, fixed annual accrual, or lump-sum grant; caps; carry-over; waiting period), gained / used / forfeited / balance in hours **and** days per leave year, used-only tracking for bereavement, jury duty and unpaid/FMLA, requests from web or station, approve/deny, approved requests auto-create punches, balance checks that include pending and scheduled leave |
 | Tips | Cash/card tips, tips paid out, tip diary per employee |
+| Worker types | Hourly or salary, FLSA exempt / non-exempt (salaried non-exempt get overtime on top of salary), volunteers (hours tracked, unpaid, no leave) |
 | People | Departments, shifts, jobs, PINs, badge codes, link to Nextcloud users, import all users, auto-enroll |
 | Management | Who's in now (with force clock-out), timesheet editing with required reason, add/edit/delete punches |
 | Reports | 18 reports: payroll register and summary, timecards, overtime, holiday pay, leave balances and per-year leave ledger, exceptions, daily detail, punchcard, attendance, tardy, job and department cost, who's in, missed punches, tips, audit trail. CSV export (opens in Excel) and Print/PDF |

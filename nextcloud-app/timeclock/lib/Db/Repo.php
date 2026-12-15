@@ -14,7 +14,7 @@ class Repo {
 		'employees' => [
 			'uid' => 's', 'name' => 's', 'email' => 's', 'pin' => 's', 'badge' => 's',
 			'department_id' => 'i', 'shift_id' => 'i', 'job_id' => 'i',
-			'hourly_rate' => 'f', 'salaried' => 'i', 'weekly_salary' => 'f', 'ot_exempt' => 'i',
+			'hourly_rate' => 'f', 'salaried' => 'i', 'weekly_salary' => 'f', 'ot_exempt' => 'i', 'volunteer' => 'i',
 			'active' => 'i', 'hire_date' => 's',
 			'no_holiday' => 'i',
 		],

@@ -145,8 +145,10 @@ class PayCalc {
 		$shift = $emp['shift_id'] ? $this->repo->one('shifts', (int)$emp['shift_id']) : null;
 		$diff = $shift ? (float)$shift['pay_diff'] : 0.0;
 		$rate = (float)$emp['hourly_rate'];
-		$salaried = (bool)$emp['salaried'];
-		$exempt = $salaried || (bool)$emp['ot_exempt'];
+		$volunteer = !empty($emp['volunteer']);
+		$salaried = !$volunteer && (bool)$emp['salaried'];
+		// FLSA: exempt staff are never paid overtime. Volunteers are unpaid, so no pay buckets apply to their hours.
+		$exempt = $volunteer || (bool)$emp['ot_exempt'];
 		$d1 = (float)$s['daily_ot1'] > 0 ? (float)$s['daily_ot1'] : INF;
 		$d2 = (float)$s['daily_ot2'] > 0 ? (float)$s['daily_ot2'] : INF;
 		$wlim = (float)$s['weekly_ot'] > 0 ? (float)$s['weekly_ot'] : INF;
@@ -176,7 +178,7 @@ class PayCalc {
 				$leave = $vac + $sick + $pers + $oth;
 				$h = $holidays[$key] ?? null;
 				$hol = 0.0;
-				if ($h && !$salaried && !$emp['no_holiday']) {
+				if ($h && !$salaried && !$volunteer && !$emp['no_holiday']) {
 					$eligible = true;
 					if ((int)$s['holiday_min_days'] > 0 && $hire !== '') {
 						$eligible = (strtotime($key . ' UTC') - strtotime($hire . ' UTC')) / 86400 >= (int)$s['holiday_min_days'];
@@ -186,7 +188,7 @@ class PayCalc {
 				$worked = ($w + $forced) > 0;
 
 				$callin = 0.0;
-				if ($minPaid > 0 && $worked && ($w + $forced) < $minPaid && !$exempt) {
+				if ($minPaid > 0 && $worked && ($w + $forced) < $minPaid && !$exempt && !$salaried) {
 					$callin = $minPaid - ($w + $forced);
 				}
 
@@ -219,11 +221,14 @@ class PayCalc {
 
 				if ($key >= $from && $key <= $to) {
 					$holWorked = $h ? ($w + $forced) : 0.0;
-					$prem = ($h && !$salaried && $holMult > 1) ? $holWorked * $rate * ($holMult - 1) : 0.0;
+					$prem = ($h && !$salaried && !$volunteer && $holMult > 1) ? $holWorked * $rate * ($holMult - 1) : 0.0;
 					$total = $reg + $ot + $dt + $hol + $leave + $callin;
-					$cost = $salaried
-						? (float)$emp['weekly_salary'] / 7
-						: $reg * $rate + $ot * $rate * (float)$s['ot_mult'] + $dt * $rate * (float)$s['dt_mult'] + ($hol + $leave + $callin) * $rate + ($reg + $ot + $dt) * $diff + $prem;
+					// salaried non-exempt: the salary covers the regular hours; overtime is paid on top at the
+					// regular-rate equivalent (weekly salary / overtime threshold)
+					$eq = (float)$emp['weekly_salary'] / ($wlim < INF ? $wlim : 40.0);
+					$cost = $volunteer ? 0.0 : ($salaried
+						? (float)$emp['weekly_salary'] / 7 + $ot * $eq * (float)$s['ot_mult'] + $dt * $eq * (float)$s['dt_mult']
+						: $reg * $rate + $ot * $rate * (float)$s['ot_mult'] + $dt * $rate * (float)$s['dt_mult'] + ($hol + $leave + $callin) * $rate + ($reg + $ot + $dt) * $diff + $prem);
 					$vals = ['reg' => $reg, 'ot' => $ot, 'dt' => $dt, 'holiday' => $hol, 'leave' => $leave, 'vac' => $vac, 'sick' => $sick, 'pers' => $pers, 'oth' => $oth, 'callin' => $callin, 'hol_worked' => $holWorked, 'hol_prem' => $prem, 'forced' => $forced, 'total' => $total, 'cost' => $cost];
 					$row = ['date' => $key, 'holiday_name' => $h['name'] ?? '', 'punches' => $day['punches']];
 					foreach ($vals as $k => $v) {

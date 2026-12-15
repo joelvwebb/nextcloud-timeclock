@@ -55,6 +55,14 @@ class ReportService {
 		return $cache[$id] ??= ($this->repo->one('departments', $id)['name'] ?? '');
 	}
 
+	/** Human label for how an employee is paid: FLSA status + pay basis, or volunteer. */
+	public static function payClass(array $e): string {
+		if (!empty($e['volunteer'])) {
+			return 'Volunteer (unpaid)';
+		}
+		return ($e['salaried'] ? 'Salary' : 'Hourly') . ($e['ot_exempt'] ? ' · exempt' : ' · non-exempt');
+	}
+
 	public function run(string $type, array $p): array {
 		if (!isset(self::TYPES[$type])) {
 			throw new UserError('Unknown report', 404);
@@ -78,10 +86,10 @@ class ReportService {
 		switch ($type) {
 			case 'summary':
 			case 'department':
-				$cols = [['employee', 'Employee'], ['department', 'Department'], ['reg', 'Regular', 1], ['ot', 'Overtime', 1], ['dt', 'Double time', 1], ['callin', 'Min. pay', 1], ['holiday', 'Holiday', 1], ['leave', 'Time off', 1], ['total', 'Total hrs', 1], ['rate', 'Rate'], ['cost', 'Gross cost', 1]];
+				$cols = [['employee', 'Employee'], ['department', 'Department'], ['class', 'Pay class'], ['reg', 'Regular', 1], ['ot', 'Overtime', 1], ['dt', 'Double time', 1], ['callin', 'Min. pay', 1], ['holiday', 'Holiday', 1], ['leave', 'Time off', 1], ['total', 'Total hrs', 1], ['rate', 'Rate'], ['cost', 'Gross cost', 1]];
 				foreach ($emps as $e) {
 					$t = $this->calc->compute($e, $from, $to)['totals'];
-					$rows[] = ['employee' => $e['name'], 'department' => $this->dept($e['department_id'], $dc), 'reg' => $t['reg'], 'ot' => $t['ot'], 'dt' => $t['dt'], 'callin' => $t['callin'], 'holiday' => $t['holiday'], 'leave' => $t['leave'], 'total' => $t['total'], 'rate' => $e['salaried'] ? 'salary ' . $e['weekly_salary'] . '/wk' : $e['hourly_rate'], 'cost' => $t['cost']];
+					$rows[] = ['employee' => $e['name'], 'department' => $this->dept($e['department_id'], $dc), 'class' => self::payClass($e), 'reg' => $t['reg'], 'ot' => $t['ot'], 'dt' => $t['dt'], 'callin' => $t['callin'], 'holiday' => $t['holiday'], 'leave' => $t['leave'], 'total' => $t['total'], 'rate' => !empty($e['volunteer']) ? 'volunteer' : ($e['salaried'] ? 'salary ' . $e['weekly_salary'] . '/wk' : $e['hourly_rate']), 'cost' => $t['cost']];
 				}
 				if ($type === 'department') {
 					$g = [];
@@ -217,10 +225,10 @@ class ReportService {
 				break;
 
 			case 'payperiod':
-				$cols = [['employee', 'Employee'], ['code', 'ID'], ['reg', 'REG', 1], ['ot', 'OT', 1], ['dt', 'DT', 1], ['callin', 'MIN', 1], ['holiday', 'HOL', 1], ['hol_worked', 'HOL worked', 1], ['vac', 'VAC', 1], ['sick', 'SICK', 1], ['pers', 'PERS', 1], ['oth', 'OTH (float/comp/other)', 1], ['total', 'Paid hrs', 1], ['hol_prem', 'Holiday premium $', 1], ['cost', 'Gross $', 1]];
+				$cols = [['employee', 'Employee'], ['code', 'ID'], ['class', 'Pay class'], ['reg', 'REG', 1], ['ot', 'OT', 1], ['dt', 'DT', 1], ['callin', 'MIN', 1], ['holiday', 'HOL', 1], ['hol_worked', 'HOL worked', 1], ['vac', 'VAC', 1], ['sick', 'SICK', 1], ['pers', 'PERS', 1], ['oth', 'OTH (float/comp/other)', 1], ['total', 'Paid hrs', 1], ['hol_prem', 'Holiday premium $', 1], ['cost', 'Gross $', 1]];
 				foreach ($emps as $e) {
 					$t = $this->calc->compute($e, $from, $to)['totals'];
-					$rows[] = ['employee' => $e['name'], 'code' => $e['uid'] ?: $e['id'], 'reg' => $t['reg'], 'ot' => $t['ot'], 'dt' => $t['dt'], 'callin' => $t['callin'], 'holiday' => $t['holiday'], 'hol_worked' => $t['hol_worked'], 'vac' => $t['vac'], 'sick' => $t['sick'], 'pers' => $t['pers'], 'oth' => $t['oth'], 'total' => $t['total'], 'hol_prem' => $t['hol_prem'], 'cost' => $t['cost']];
+					$rows[] = ['employee' => $e['name'], 'code' => $e['uid'] ?: $e['id'], 'class' => self::payClass($e), 'reg' => $t['reg'], 'ot' => $t['ot'], 'dt' => $t['dt'], 'callin' => $t['callin'], 'holiday' => $t['holiday'], 'hol_worked' => $t['hol_worked'], 'vac' => $t['vac'], 'sick' => $t['sick'], 'pers' => $t['pers'], 'oth' => $t['oth'], 'total' => $t['total'], 'hol_prem' => $t['hol_prem'], 'cost' => $t['cost']];
 				}
 				break;
 

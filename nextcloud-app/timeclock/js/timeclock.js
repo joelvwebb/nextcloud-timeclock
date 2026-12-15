@@ -447,6 +447,7 @@
 			toast('Leave rules saved'); close();
 		});
 		bg.append(h('div', { class: 'tc-modal', style: 'max-width:760px;max-height:90vh;overflow:auto' }, h('h2', null, `Leave rules – ${emp.name}`),
+			emp.volunteer ? h('p', { class: 'muted' }, 'This person is a volunteer: they accrue no leave, so these rules are ignored.') : null,
 			h('p', { class: 'muted' }, 'Hours are tracked per leave year (set in Setup). Bereavement, jury duty and unpaid/FMLA leave are tracked as used-only. Use Adjustments for opening balances, comp-time earned and cash-outs.'),
 			rows.map(x => x.el), h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, 'Cancel'), h('button', { class: 'primary', onclick: save }, 'Save'))));
 		bg.addEventListener('mousedown', e => { if (e.target === bg) close(); });
@@ -477,19 +478,22 @@
 		const deptName = id => (lookups.departments.find(d => d.id === id) || {}).name || '';
 		const box = h('div');
 		const imp = me.desktop ? null : h('button', { class: 'btn', onclick: safe(async () => { const r = await api('POST', '/employees/import'); toast(`Imported ${r.added} user(s)`); render(); }) }, '⬇ Import all Nextcloud users');
-		const card = crud('employees', 'Employees', [['name', 'Name'], ['uid', 'NC user'], ['pin', 'PIN'], ['badge', 'Badge'], ['dept', 'Department'], ['hourly_rate', 'Rate'], ['active_s', 'Active']],
+		const card = crud('employees', 'Employees', [['name', 'Name'], ['uid', 'NC user'], ['pin', 'PIN'], ['badge', 'Badge'], ['dept', 'Department'], ['pay', 'Pay'], ['active_s', 'Active']],
 			() => [
 				{ key: 'name', label: 'Name' }, { key: 'uid', label: 'Nextcloud user ID', hint: 'Links to a login (optional – PIN-only staff can leave blank)' },
 				{ key: 'email', label: 'Email', type: 'email' }, { key: 'pin', label: 'PIN (3–10 digits)' }, { key: 'badge', label: 'Badge / card / fob code', hint: 'Barcode, magstripe or RFID readers that type into a field' },
 				{ key: 'department_id', label: 'Department', type: 'select', options: opts(lookups.departments, d => d.name), num: true },
 				{ key: 'shift_id', label: 'Shift', type: 'select', options: opts(lookups.shifts, s => s.name), num: true },
 				{ key: 'job_id', label: 'Default job', type: 'select', options: opts(lookups.jobs, j => j.name), num: true },
+				{ key: 'volunteer', label: 'Worker type', type: 'select', num: true, options: [[0, 'Paid employee'], [1, 'Volunteer (hours tracked, unpaid, no leave)']] },
+				{ key: 'salaried', label: 'Pay type', type: 'select', num: true, options: [[0, 'Hourly'], [1, 'Salary']], hint: 'Ignored for volunteers' },
 				{ key: 'hourly_rate', label: 'Hourly rate', type: 'number', step: '0.01' },
-				{ key: 'salaried', label: 'Salaried', type: 'checkbox' }, { key: 'weekly_salary', label: 'Weekly salary', type: 'number', step: '0.01' },
-				{ key: 'ot_exempt', label: 'Exempt from overtime', type: 'checkbox' }, { key: 'active', label: 'Active', type: 'checkbox' },
+				{ key: 'weekly_salary', label: 'Weekly salary', type: 'number', step: '0.01' },
+				{ key: 'ot_exempt', label: 'FLSA overtime status', type: 'select', num: true, options: [[0, 'Non-exempt (overtime eligible)'], [1, 'Exempt (no overtime – salary required)']], hint: 'Salaried non-exempt staff get overtime on top of salary' },
+				{ key: 'active', label: 'Active', type: 'checkbox' },
 				{ key: 'hire_date', label: 'Hire date', type: 'date' },
 				{ key: 'no_holiday', label: 'Not eligible for holiday pay', type: 'checkbox' },
-			], { active: true, hourly_rate: 0 }, 'PINs are used at the public station. Use “Leave rules” on each employee to set vacation, sick, personal, floating and comp-time accrual.', r => ({ dept: deptName(r.department_id), active_s: yn(r.active) }),
+			], { active: true, hourly_rate: 0, volunteer: 0, salaried: 0, ot_exempt: 0 }, 'PINs are used at the public station. Use “Leave rules” on each employee to set vacation, sick, personal, floating and comp-time accrual.', r => ({ dept: deptName(r.department_id), active_s: yn(r.active), pay: r.volunteer ? 'Volunteer' : (r.salaried ? `Salary ${r.weekly_salary}/wk` : `$${r.hourly_rate}/h`) + (r.volunteer ? '' : (r.ot_exempt ? ' · exempt' : ' · non-exempt')) }),
 			r => [h('button', { class: 'btn small', onclick: () => editLeaveRules(r) }, 'Leave rules'), ' ']);
 		// decorate rows after load: patch table via mutation observer is overkill; re-implement columns using lookups instead
 		return h('div', null, h('div', { class: 'row noprint' }, imp), card);
@@ -561,7 +565,7 @@
 
 	/* ---------------- data: backup / restore / CSV import & export ---------------- */
 	const TEMPLATES = {
-		employees: ['name,uid,email,pin,badge,department,shift,job,hourly_rate,salaried,weekly_salary,ot_exempt,no_holiday,active,hire_date,vacation_method,vacation_annual,vacation_cap,vacation_carry,sick_method,sick_rate,sick_cap,personal_method,personal_annual', 'Jane Doe,,jane@example.com,4821,,Kitchen,Day,,18.50,no,,no,no,yes,2025-03-01,annual,80,160,40,hourly,0.0333,40,grant,24'],
+		employees: ['name,uid,email,pin,badge,department,shift,job,hourly_rate,salaried,weekly_salary,ot_exempt,volunteer,no_holiday,active,hire_date,vacation_method,vacation_annual,vacation_cap,vacation_carry,sick_method,sick_rate,sick_cap,personal_method,personal_annual', 'Jane Doe,,jane@example.com,4821,,Kitchen,Day,,18.50,no,,no,no,no,yes,2025-03-01,annual,80,160,40,hourly,0.0333,40,grant,24'],
 		punches: ['employee,clock_in,clock_out,job,note,force_ot', 'Jane Doe,2026-12-14 08:00,2026-12-14 16:30,,Imported,no'],
 		leave_rules: ['employee,type,method,rate,annual,cap,carry,wait_days', 'Jane Doe,personal,grant,,24,24,0,90'],
 		adjustments: ['employee,type,date,hours,note', 'Jane Doe,vacation,2026-01-01,40,Opening balance'],

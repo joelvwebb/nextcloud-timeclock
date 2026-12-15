@@ -108,7 +108,8 @@ class LeaveLedger {
 	public function compute(array $emp, ?string $asOf = null): array {
 		$today = $asOf ?? $this->calc->today();
 		$md = $this->yearStart();
-		$rules = $this->rulesFor((int)$emp['id']);
+		$vol = !empty($emp['volunteer']); // volunteers never accrue leave
+		$rules = $vol ? [] : $this->rulesFor((int)$emp['id']);
 
 		$worked = [];
 		$first = null;
@@ -147,7 +148,7 @@ class LeaveLedger {
 			$first = $first === null || $d < $first ? $d : $first;
 		}
 		$adj = [];
-		foreach ($this->repo->all('adjustments', [['employee_id', '=', (int)$emp['id']]], 'date') as $a) {
+		foreach ($vol ? [] : $this->repo->all('adjustments', [['employee_id', '=', (int)$emp['id']]], 'date') as $a) {
 			$adj[$a['type']][$a['date']] = ($adj[$a['type']][$a['date']] ?? 0) + $a['hours'];
 			$first = $first === null || $a['date'] < $first ? $a['date'] : $first;
 		}

@@ -86,6 +86,7 @@ function overview(db, emp) {
 const leaveDates = (db, s, e) => calc.leaveDates(db, s, e);
 
 function requestTimeoff(db, emp, type, start, end, hpd, note, actor) {
+	if (emp.volunteer) throw new UserError('Volunteers do not accrue or take paid leave.');
 	if (!TYPES.includes(type)) throw new UserError('Invalid time off type.');
 	if (!(hpd > 0) || hpd > 24) throw new UserError('Hours per day must be between 0 and 24.');
 	if (!U.isYmd(start) || !U.isYmd(end || start)) throw new UserError('Choose valid dates.');

@@ -144,6 +144,25 @@ function fresh(file = 'a.json') {
 		assert.ok(lg.rows.some(r => r.type === 'Comp time' && r.adjusted === 6));
 	});
 
+	await test('pay type: volunteer is unpaid and accrues no leave; exempt requires salary; salary non-exempt gets overtime', async () => {
+		const { ok, call, db } = fresh();
+		const vol = await ok('POST', '/apps/timeclock/api/entity/employees', { name: 'Vera', pin: '1357', volunteer: 1, hourly_rate: 25, salaried: 1, weekly_salary: 900, hire_date: '2026-01-01' });
+		assert.deepStrictEqual([vol.volunteer, vol.hourly_rate, vol.salaried, vol.weekly_salary], [1, 0, 0, 0]);
+		const bad = await call('POST', '/apps/timeclock/api/entity/employees', { name: 'Ex', pin: '2468', hourly_rate: 20, ot_exempt: 1 });
+		assert.strictEqual(bad.status, 400);
+		const t = await call('POST', '/station/local/timeoff', { pin: '1357', type: 'vacation', start_date: '2026-12-14', end_date: '2026-12-14', hours_per_day: 8 });
+		assert.strictEqual(t.status, 400);
+		await ok('PUT', `/apps/timeclock/api/employees/${vol.id}/leave`, { rules: [{ type: 'vacation', method: 'annual', annual: 365 }] });
+		const b = (await ok('GET', `/apps/timeclock/api/timeoff?balance_for=${vol.id}`)).balances;
+		assert.strictEqual(b.types.vacation.balance, 0);
+		await ok('POST', '/station/local/login', { pin: '1357' });
+		const sal = await ok('POST', '/apps/timeclock/api/entity/employees', { name: 'Sal', pin: '8642', salaried: 1, ot_exempt: 0, weekly_salary: 700, hire_date: '2026-01-01' });
+		assert.strictEqual(sal.ot_exempt, 0);
+		const rep = await ok('GET', '/apps/timeclock/api/report/payperiod?from=2026-12-14&to=2026-12-20');
+		const cls = Object.fromEntries(rep.rows.map(r => [r.employee, r.class]));
+		assert.deepStrictEqual(cls, { Sal: 'Salary · non-exempt', Vera: 'Volunteer (unpaid)' });
+	});
+
 	await test('manager edits need a reason, overlap and locks are enforced', async () => {
 		const { ok, call } = fresh();
 		const e = await ok('POST', '/apps/timeclock/api/entity/employees', { name: 'Di', pin: '3333' });

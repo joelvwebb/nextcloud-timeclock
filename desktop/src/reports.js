@@ -5,6 +5,7 @@ const calc = require('./calc');
 const svc = require('./services');
 const { UserError, round } = U;
 
+const payClass = e => e.volunteer ? 'Volunteer (unpaid)' : (e.salaried ? 'Salary' : 'Hourly') + (e.ot_exempt ? ' · exempt' : ' · non-exempt');
 const TYPES = {
 	payperiod: 'Payroll register (by pay code)', summary: 'Payroll summary (hours & cost)', timecard: 'Timecards (printable)', overtime: 'Overtime analysis',
 	holiday: 'Holiday pay', ledger: 'Leave ledger by year (gained / used / forfeited)', exceptions: 'Exceptions & edits',
@@ -30,10 +31,10 @@ function run(db, type, p) {
 
 	switch (type) {
 		case 'summary': case 'department': {
-			cols = [['employee', 'Employee'], ['department', 'Department'], ['reg', 'Regular', 1], ['ot', 'Overtime', 1], ['dt', 'Double time', 1], ['callin', 'Min. pay', 1], ['holiday', 'Holiday', 1], ['leave', 'Time off', 1], ['total', 'Total hrs', 1], ['rate', 'Rate'], ['cost', 'Gross cost', 1]];
+			cols = [['employee', 'Employee'], ['department', 'Department'], ['class', 'Pay class'], ['reg', 'Regular', 1], ['ot', 'Overtime', 1], ['dt', 'Double time', 1], ['callin', 'Min. pay', 1], ['holiday', 'Holiday', 1], ['leave', 'Time off', 1], ['total', 'Total hrs', 1], ['rate', 'Rate'], ['cost', 'Gross cost', 1]];
 			for (const e of emps) {
 				const t = comp(e).totals;
-				rows.push({ employee: e.name, department: dept(e.department_id), reg: t.reg, ot: t.ot, dt: t.dt, callin: t.callin, holiday: t.holiday, leave: t.leave, total: t.total, rate: e.salaried ? `salary ${e.weekly_salary}/wk` : e.hourly_rate, cost: t.cost });
+				rows.push({ employee: e.name, department: dept(e.department_id), class: payClass(e), reg: t.reg, ot: t.ot, dt: t.dt, callin: t.callin, holiday: t.holiday, leave: t.leave, total: t.total, rate: e.volunteer ? 'volunteer' : e.salaried ? `salary ${e.weekly_salary}/wk` : e.hourly_rate, cost: t.cost });
 			}
 			if (type === 'department') {
 				const g = {};
@@ -110,8 +111,8 @@ function run(db, type, p) {
 			break;
 		}
 		case 'payperiod':
-			cols = [['employee', 'Employee'], ['code', 'ID'], ['reg', 'REG', 1], ['ot', 'OT', 1], ['dt', 'DT', 1], ['callin', 'MIN', 1], ['holiday', 'HOL', 1], ['hol_worked', 'HOL worked', 1], ['vac', 'VAC', 1], ['sick', 'SICK', 1], ['pers', 'PERS', 1], ['oth', 'OTH (float/comp/other)', 1], ['total', 'Paid hrs', 1], ['hol_prem', 'Holiday premium $', 1], ['cost', 'Gross $', 1]];
-			for (const e of emps) { const t = comp(e).totals; rows.push({ employee: e.name, code: e.uid || e.id, reg: t.reg, ot: t.ot, dt: t.dt, callin: t.callin, holiday: t.holiday, hol_worked: t.hol_worked, vac: t.vac, sick: t.sick, pers: t.pers, oth: t.oth, total: t.total, hol_prem: t.hol_prem, cost: t.cost }); }
+			cols = [['employee', 'Employee'], ['code', 'ID'], ['class', 'Pay class'], ['reg', 'REG', 1], ['ot', 'OT', 1], ['dt', 'DT', 1], ['callin', 'MIN', 1], ['holiday', 'HOL', 1], ['hol_worked', 'HOL worked', 1], ['vac', 'VAC', 1], ['sick', 'SICK', 1], ['pers', 'PERS', 1], ['oth', 'OTH (float/comp/other)', 1], ['total', 'Paid hrs', 1], ['hol_prem', 'Holiday premium $', 1], ['cost', 'Gross $', 1]];
+			for (const e of emps) { const t = comp(e).totals; rows.push({ employee: e.name, code: e.uid || e.id, class: payClass(e), reg: t.reg, ot: t.ot, dt: t.dt, callin: t.callin, holiday: t.holiday, hol_worked: t.hol_worked, vac: t.vac, sick: t.sick, pers: t.pers, oth: t.oth, total: t.total, hol_prem: t.hol_prem, cost: t.cost }); }
 			break;
 		case 'overtime': {
 			cols = [['employee', 'Employee'], ['reg', 'Regular', 1], ['ot', 'OT', 1], ['dt', 'DT', 1], ['forced', 'Forced OT', 1], ['pct', 'OT % of hours'], ['premium', 'OT premium $', 1]];

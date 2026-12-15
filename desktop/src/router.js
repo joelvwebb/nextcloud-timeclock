@@ -11,7 +11,7 @@ const { UserError, round } = U;
 
 const ENTITIES = ['employees', 'departments', 'jobs', 'shifts', 'holidays', 'messages', 'adjustments'];
 const BLANK = {
-	employees: { uid: '', name: '', email: '', pin: '', badge: '', department_id: 0, shift_id: 0, job_id: 0, hourly_rate: 0, salaried: 0, weekly_salary: 0, ot_exempt: 0, active: 1, hire_date: '', no_holiday: 0 },
+	employees: { uid: '', name: '', email: '', pin: '', badge: '', department_id: 0, shift_id: 0, job_id: 0, hourly_rate: 0, salaried: 0, weekly_salary: 0, ot_exempt: 0, volunteer: 0, active: 1, hire_date: '', no_holiday: 0 },
 	departments: { name: '' }, jobs: { code: '', name: '', active: 1 }, shifts: { name: '', start_time: '', end_time: '', pay_diff: 0 },
 	holidays: { date: '', name: '', hours: 8, affects_ot: 0 }, messages: { employee_id: 0, text: '', active: 1 }, adjustments: { employee_id: 0, type: 'vacation', date: '', hours: 0, note: '' },
 };
@@ -218,6 +218,7 @@ function createRouter({ db, desktop }) {
 		}
 		if (d.pin && !/^\d{3,10}$/.test(String(d.pin))) throw new UserError('PIN must be 3–10 digits.');
 		if (d.name !== undefined && String(d.name).trim() === '') throw new UserError('Name is required.');
+		data.payRules(d, id ? db.one('employees', id) || {} : {});
 	}
 	add('GET', '/api/entity/:entity', q => {
 		const e = ent(q.entity), k = ORDER[e];

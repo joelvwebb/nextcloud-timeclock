@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+* **Volunteer worker type** – hours tracked, never paid, no leave accrual, no time-off requests.
+* **Pay type and FLSA status** are now separate choices: hourly or salary, non-exempt or exempt. Salaried non-exempt staff
+  receive overtime on top of salary; exempt status requires salary. New *Pay class* column in payroll reports.
+
 ## 1.0.0
 
 * **Nextcloud app** – web clock, public PIN station, 18 reports, full pay-rule engine, JSON backup/restore, CSV import,

@@ -33,7 +33,7 @@ function naturalKey(t, r) {
 }
 
 const BLANK = {
-	employees: { uid: '', name: '', email: '', pin: '', badge: '', department_id: 0, shift_id: 0, job_id: 0, hourly_rate: 0, salaried: 0, weekly_salary: 0, ot_exempt: 0, active: 1, hire_date: '', no_holiday: 0 },
+	employees: { uid: '', name: '', email: '', pin: '', badge: '', department_id: 0, shift_id: 0, job_id: 0, hourly_rate: 0, salaried: 0, weekly_salary: 0, ot_exempt: 0, volunteer: 0, active: 1, hire_date: '', no_holiday: 0 },
 	leave_rules: { employee_id: 0, type: '', method: 'none', rate: 0, annual: 0, cap: 0, carry: 0, wait_days: 0 },
 	departments: { name: '' }, jobs: { code: '', name: '', active: 1 }, shifts: { name: '', start_time: '', end_time: '', pay_diff: 0 },
 	holidays: { date: '', name: '', hours: 8, affects_ot: 0 },
@@ -137,6 +137,14 @@ function upsert(db, res, table, ex, d) {
 	if (ex) { db.update(table, ex.id, d); res.updated++; } else { db.insert(table, fill(table, d)); res.added++; }
 }
 
+/** Pay-type consistency: volunteers are unpaid; FLSA exempt status requires a salary. Returns the (possibly adjusted) fields. */
+function payRules(d, current = {}) {
+	const m = Object.assign({}, current, d);
+	if (m.volunteer) return Object.assign(d, { salaried: 0, ot_exempt: 0, hourly_rate: 0, weekly_salary: 0, volunteer: 1 });
+	if (m.ot_exempt && !m.salaried) throw new UserError('Overtime-exempt (FLSA) employees must be paid a salary. Choose Salary, or set the status to Non-exempt.');
+	return d;
+}
+
 function validateRule(r) {
 	if (!calc.LEAVE_METHODS.includes(r.method || 'none')) throw new UserError('Accrual method must be one of: ' + calc.LEAVE_METHODS.join(', '));
 	for (const k of ['rate', 'annual', 'cap', 'wait_days']) if ((+r[k] || 0) < 0) throw new UserError(k + ' cannot be negative');
@@ -176,12 +184,13 @@ function importOne(db, entity, r, res) {
 			const d = { name: r.name };
 			for (const k of ['uid', 'email', 'badge', 'hire_date']) if (r[k] !== undefined) d[k] = r[k];
 			for (const k of ['hourly_rate', 'weekly_salary']) if (r[k] !== undefined && r[k] !== '') d[k] = num(r[k]);
-			for (const k of ['salaried', 'ot_exempt', 'no_holiday']) if (r[k] !== undefined) d[k] = bool(r[k]);
+			for (const k of ['salaried', 'ot_exempt', 'no_holiday', 'volunteer']) if (r[k] !== undefined) d[k] = bool(r[k]);
 			if (r.active !== undefined) d.active = bool(r.active, true);
 			if (r.pin) { if (!/^\d{3,10}$/.test(r.pin)) throw new UserError('pin must be 3–10 digits'); d.pin = String(r.pin); }
 			if (r.department !== undefined) d.department_id = lookup(db, 'departments', r.department, true);
 			if (r.shift !== undefined) d.shift_id = lookup(db, 'shifts', r.shift, false);
 			if (r.job !== undefined) d.job_id = lookup(db, 'jobs', r.job, false);
+			payRules(d, ex || {});
 			if (!ex) Object.assign(d, { active: d.active ?? 1, pin: d.pin || randomPin(db), hire_date: d.hire_date || new Date().toISOString().slice(0, 10) });
 			upsert(db, res, 'employees', ex, d);
 			const saved = ex || db.find('employees', e => (r.uid ? e.uid === r.uid : lower(e.name) === lower(r.name)));
@@ -241,4 +250,4 @@ function importOne(db, entity, r, res) {
 	}
 }
 
-module.exports = { saveRule, exportAll, importAll, importRows, randomPin, findEmployee };
+module.exports = { payRules, saveRule, exportAll, importAll, importRows, randomPin, findEmployee };

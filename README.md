@@ -23,6 +23,10 @@ clock-out.
 break deduction, minimum / call-in hours, shift differentials, salaried and exempt staff, weekly/biweekly/semi-monthly/
 monthly pay periods, period locking, holidays with eligibility rules and premium pay.
 
+**Worker types** – hourly or salary, **FLSA exempt or non-exempt** (salaried non-exempt staff get overtime on top of
+salary; exempt requires salary), and **volunteers**: hours are tracked but never paid, and they accrue no vacation, sick
+or other leave. See [docs/PAY-AND-LEAVE-RULES.md](docs/PAY-AND-LEAVE-RULES.md).
+
 **Leave tracking** – every employee has a rule per leave type and the app tabulates, per leave year, hours **and days**
 *gained*, *used*, *forfeited* and *balance*:
 
@@ -35,6 +39,8 @@ monthly pay periods, period locking, holidays with eligibility rules and premium
 Time-off requests come from the PIN station or the web, are checked against balance − pending − scheduled, and approved
 requests create the punches so everything lands on timesheets and payroll (VAC / SICK / PERS / OTH).
 Details and the exact maths: [docs/PAY-AND-LEAVE-RULES.md](docs/PAY-AND-LEAVE-RULES.md).
+
+![Employee pay type](docs/screenshots/admin-employee-pay-type.png)
 
 ![Leave balances report](docs/screenshots/report-leave-balances.png)
 
@@ -119,8 +125,8 @@ runs the tests and builds the `.deb`, `.exe` and debug `.apk`.
 
 ## How well is it tested?
 
-* 36 shared pay/leave scenarios (including a daylight-saving week) pass on **both** the PHP and the JavaScript engine.
-* 13 desktop engine tests: admin lock, PIN throttling, time off, manager edits and locks, all reports, backup/restore,
+* 41 shared pay/leave scenarios (including a daylight-saving week) pass on **both** the PHP and the JavaScript engine.
+* 14 desktop engine tests: admin lock, PIN throttling, time off, manager edits and locks, all reports, backup/restore,
   CSV import, sync against a mock server (offline queue, id remapping, retries, idempotency).
 * The packaged Linux app was launched and its IPC bridge and admin lock were checked.
 * **Not yet verified:** the PHP app inside a real Nextcloud (migration, controllers, real basic-auth sync), the Windows

@@ -55,7 +55,7 @@ class AdminController extends BaseController {
 		if (isset($d['name']) && trim((string)$d['name']) === '') {
 			throw new UserError('Name is required.');
 		}
-		return $d;
+		return \OCA\TimeClock\Service\DataService::payRules($d, $id ? ($this->repo->one('employees', $id) ?: []) : []);
 	}
 
 	#[NoAdminRequired]

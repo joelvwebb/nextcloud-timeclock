@@ -77,3 +77,5 @@ body:has(#tc-station) { background: var(--color-primary-element, #0082c9); }
 .tc-modal .rules{display:flex;gap:12px;flex-wrap:wrap}
 .tc-modal .rules label{display:flex;flex-direction:column;flex:1 1 30%;min-width:160px;font-size:.85em}
 .tc-modal .rules input,.tc-modal .rules select{width:100%;box-sizing:border-box}
+.tc-modal .fields label:not(.chk){display:flex;flex-direction:column;gap:2px}
+.tc-modal .fields label:not(.chk) input,.tc-modal .fields label:not(.chk) select{width:100%;box-sizing:border-box}

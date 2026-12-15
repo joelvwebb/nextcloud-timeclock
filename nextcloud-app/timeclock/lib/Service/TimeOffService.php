@@ -21,6 +21,9 @@ class TimeOffService {
 	}
 
 	public function request(array $emp, string $type, string $start, string $end, float $hoursPerDay, string $note, string $actor): array {
+		if (!empty($emp['volunteer'])) {
+			throw new UserError('Volunteers do not accrue or take paid leave.');
+		}
 		if (!isset(LeaveLedger::TYPES[$type])) {
 			throw new UserError('Invalid time off type.');
 		}

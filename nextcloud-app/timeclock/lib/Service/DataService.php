@@ -174,6 +174,21 @@ class DataService {
 		return $this->repo->insert($table, $table === 'jobs' ? ['name' => $ref, 'code' => '', 'active' => 1] : ['name' => $ref]);
 	}
 
+	/**
+	 * Pay-type consistency for an employee record. Volunteers are unpaid (no rate, salary, exemption) and
+	 * accrue no leave. FLSA exempt status is only valid for salaried staff (salary basis test).
+	 */
+	public static function payRules(array $d, array $current = []): array {
+		$m = array_merge($current, $d);
+		if (!empty($m['volunteer'])) {
+			return array_merge($d, ['salaried' => 0, 'ot_exempt' => 0, 'hourly_rate' => 0, 'weekly_salary' => 0, 'volunteer' => 1]);
+		}
+		if (!empty($m['ot_exempt']) && empty($m['salaried'])) {
+			throw new UserError('Overtime-exempt (FLSA) employees must be paid a salary. Choose Salary, or set the status to Non-exempt.');
+		}
+		return $d;
+	}
+
 	/** Insert or update the leave rule of one employee/type. */
 	public function saveRule(int $empId, string $type, array $rule): void {
 		$d = ['employee_id' => $empId, 'type' => $type, 'method' => $rule['method'] ?? 'none', 'rate' => $rule['rate'] ?? 0, 'annual' => $rule['annual'] ?? 0,
@@ -294,7 +309,7 @@ class DataService {
 						$d[$k] = (float)str_replace(['$', ','], '', (string)$r[$k]);
 					}
 				}
-				foreach (['salaried', 'ot_exempt', 'no_holiday'] as $k) {
+				foreach (['salaried', 'ot_exempt', 'no_holiday', 'volunteer'] as $k) {
 					if (isset($r[$k])) {
 						$d[$k] = self::bool($r[$k]);
 					}
@@ -302,6 +317,7 @@ class DataService {
 				if (isset($r['active'])) {
 					$d['active'] = self::bool($r['active'], true);
 				}
+				$d = self::payRules($d, $ex ?: []);
 				if (!empty($r['pin'])) {
 					if (!preg_match('/^\d{3,10}$/', (string)$r['pin'])) {
 						throw new UserError('pin must be 3–10 digits');
