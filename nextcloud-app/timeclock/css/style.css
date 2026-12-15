@@ -43,12 +43,14 @@
 .tc img.thumb { max-width: 220px; border-radius: 8px; }
 
 /* Public PIN station */
-body:has(#tc-station) { background: var(--color-primary-element, #0082c9); }
-.tc-station { max-width: 520px; margin: 0 auto; padding: 16px; }
+html:has(#tc-station), body:has(#tc-station) { margin: 0; min-height: 100vh; width: 100%; background: var(--color-primary-element, #0082c9); overflow-y: auto; }
+body:has(#tc-station) { display: block; position: static; }
+.tc-station, .tc-station * { box-sizing: border-box; }
+.tc-station { width: 100%; max-width: 560px; min-width: 0; margin: 0 auto; padding: 16px; color: var(--color-main-text, #222); font-family: var(--font-face, system-ui, sans-serif); }
 .tc-station .panel { background: var(--color-main-background); border-radius: 16px; padding: 20px; box-shadow: 0 4px 24px rgba(0,0,0,.25); margin-bottom: 14px; }
-.tc-station h1 { text-align: center; font-size: 22px; margin: 0 0 4px; }
-.tc-station .big-clock { text-align: center; font-size: 52px; }
-.tc-station .date { text-align: center; color: var(--color-text-maxcontrast); margin-bottom: 14px; }
+.tc-station h1 { text-align: center; font-size: clamp(18px, 5vw, 24px); line-height: 1.25; margin: 0 0 6px; overflow-wrap: anywhere; }
+.tc-station .big-clock { text-align: center; font-size: clamp(30px, 11vw, 56px); line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tc-station .date { text-align: center; line-height: 1.3; color: var(--color-text-maxcontrast); margin-bottom: 14px; }
 .tc-station .pinbox { width: 100%; font-size: 30px; text-align: center; letter-spacing: 8px; padding: 10px; box-sizing: border-box; }
 .tc-station .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
 .tc-station .keypad button { font-size: 26px; padding: 14px 0; border-radius: 12px; cursor: pointer; min-height: 60px; }

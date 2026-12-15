@@ -95,7 +95,7 @@ class KioskController extends Controller {
 		if (!$this->tokenOk($token)) {
 			return new NotFoundResponse();
 		}
-		$r = new TemplateResponse($this->appName, 'station', ['token' => $token, 'title' => $this->settings->get()['kiosk_title']], TemplateResponse::RENDER_AS_GUEST);
+		$r = new TemplateResponse($this->appName, 'station', ['token' => $token, 'title' => $this->settings->get()['kiosk_title']], TemplateResponse::RENDER_AS_BASE);
 		return $r;
 	}
 
