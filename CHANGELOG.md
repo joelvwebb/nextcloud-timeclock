@@ -4,6 +4,7 @@
 - Kiosk (Nextcloud, desktop, Android): always a scrollable list of everyone; pick your name, enter your PIN (a PIN alone is no longer accepted; badge scans still are).
 - One-tap clock in/out; **time-change requests** (missed or wrong punch) with manager approval; time-off requests from the kiosk.
 - Nextcloud access is deny-by-default: only admins, the manager group and an optional employee group reach the back office; all admin changes are audited.
+- Nextcloud 28–35 supported (APIs checked against the v35.0.4 source; not run on a live 35 server).
 - Database backup/restore covers time-change requests. See docs/ACCESS-CONTROL.md.
 
 ## 1.1.0

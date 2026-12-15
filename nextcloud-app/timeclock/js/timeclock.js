@@ -3,8 +3,10 @@
 	'use strict';
 	const root = document.getElementById('tc-root');
 	if (!root) return;
-	const API = OC.generateUrl('/apps/timeclock/api');
-	const reqToken = () => OC.requestToken || document.head.getAttribute('data-requesttoken');
+	// resilient to Nextcloud removing legacy globals: fall back to the web root and the token on <head>
+	const genUrl = p => (window.OC && OC.generateUrl) ? OC.generateUrl(p) : ((window._oc_webroot || '') + '/index.php' + p);
+	const API = genUrl('/apps/timeclock/api');
+	const reqToken = () => document.head.getAttribute('data-requesttoken') || (window.OC && OC.requestToken) || '';
 
 	/* ---------------- helpers ---------------- */
 	function h(tag, attrs, ...kids) {
@@ -553,7 +555,7 @@
 			const r = await api('POST', '/settings', body);
 			me.settings = r; const m = await api('GET', '/me'); me.station_url = m.station_url; toast('Settings saved'); render();
 		});
-		const url = me.station_url ? location.origin + OC.generateUrl('/apps/timeclock/station/' + s.kiosk_token) : null;
+		const url = me.station_url ? location.origin + genUrl('/apps/timeclock/station/' + s.kiosk_token) : null;
 		box.append(
 			url ? h('div', { class: 'card' }, h('h3', null, 'Public PIN station link'),
 				h('p', null, 'Open this on a tablet or shared computer at your site. Employees need only their PIN (or badge) – no Nextcloud login. Treat the link as a secret; regenerate it if it leaks.'),

@@ -6,7 +6,7 @@ completely offline and syncs with it, and an **Android app**. Modelled on the fe
 
 | Part | Folder | What it is |
 |---|---|---|
-| Nextcloud app | [`nextcloud-app/timeclock`](nextcloud-app/timeclock) | The server: web clock, public PIN station, reports, pay rules, leave tracking, sync API (PHP 8, Nextcloud 28–32, no build step) |
+| Nextcloud app | [`nextcloud-app/timeclock`](nextcloud-app/timeclock) | The server: web clock, public PIN station, reports, pay rules, leave tracking, sync API (PHP 8, Nextcloud 28–35, no build step) |
 | Desktop app | [`desktop`](desktop) | Electron app with the same screens and the same pay/leave engine working offline; syncs with Nextcloud |
 | Android app | [`android`](android) | Kotlin shell for the PIN station (kiosk tablets) or the manager UI |
 | Tests | [`tests`](tests) | Shared pay/leave scenarios run by both the PHP and the JavaScript engine |

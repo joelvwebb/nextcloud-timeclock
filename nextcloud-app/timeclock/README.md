@@ -1,6 +1,6 @@
 # Time Clock for Nextcloud
 
-Employee time clock app for Nextcloud 28–32, modelled on the feature set of Time Clock MTS
+Employee time clock app for Nextcloud 28–35, modelled on the feature set of Time Clock MTS
 (timeclockmts.com), adapted to a web/Nextcloud setting. No build step: PHP backend plus vanilla JS.
 
 ## Install
