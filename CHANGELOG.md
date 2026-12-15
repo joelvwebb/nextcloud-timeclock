@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.0
+- Version bump: named admin users, report-only role, MTS converter, Nextcloud 28–35.
+
 ## 1.2.3
 - Public PIN station renders as a plain page (no Nextcloud guest frame); clock and heading sizes scale to the screen.
 
@@ -10,9 +13,6 @@ Fixes found running on a live Nextcloud 35.0.4 server:
 - Pages taller than the window could not scroll; the app now has its own scrolling area.
 - Tardy grace setting now says 0 = off.
 - Bump the version for every release: Nextcloud's script URLs only change with the version, so proxies such as Cloudflare otherwise keep serving the old JavaScript.
-
-## 1.3.0
-- Version bump: named admin users, report-only role, MTS converter, Nextcloud 28–35.
 
 ## 1.2.0
 - Kiosk (Nextcloud, desktop, Android): always a scrollable list of everyone; pick your name, enter your PIN (a PIN alone is no longer accepted; badge scans still are).
