@@ -1,5 +1,7 @@
 # Time Clock for Nextcloud
 
+> **User manual:** [PDF](docs/Time-Clock-User-Manual.pdf) · [online version](docs/USER-MANUAL.md) — using the station, managing time, reporting, QuickBooks export, troubleshooting, and a guide for people coming from Timeclock MTS.
+
 A full employee time clock for **Nextcloud**, with a **desktop app** (Windows `.exe`, Debian/Ubuntu `.deb`) that works
 completely offline and syncs with it, and an **Android app**. Modelled on the feature set of
 [Time Clock MTS](https://www.timeclockmts.com/) and adapted to Nextcloud.
@@ -51,7 +53,7 @@ Details and the exact maths: [docs/PAY-AND-LEAVE-RULES.md](docs/PAY-AND-LEAVE-RU
 
 **Reports (18)** – payroll register (by pay code) and summary, timecards, overtime analysis, holiday pay, leave balances,
 leave ledger by year, exceptions & edits, daily detail, punchcard, attendance, tardy, job cost, department cost, who's
-in, missed punches, tip diary, audit trail. Every report exports to **CSV (Excel)** and **Print / PDF**.
+in, missed punches, tip diary, audit trail. Every report exports to **CSV (Excel)**, a real **PDF** file and **Print**; payroll hours export to **QuickBooks** (Desktop .iif or CSV).
 
 ![Payroll register](docs/screenshots/report-payroll-register.png)
 
@@ -131,7 +133,7 @@ runs the tests and builds the `.deb`, `.exe` and debug `.apk`.
 ## How well is it tested?
 
 * 41 shared pay/leave scenarios (including a daylight-saving week) pass on **both** the PHP and the JavaScript engine.
-* 14 desktop engine tests: admin lock, PIN throttling, time off, manager edits and locks, all reports, backup/restore,
+* 15 desktop engine tests: admin lock, PIN throttling, time off, manager edits and locks, all reports, backup/restore,
   CSV import, sync against a mock server (offline queue, id remapping, retries, idempotency).
 * The packaged Linux app was launched and its IPC bridge and admin lock were checked.
 * **Not yet verified:** the PHP app inside a real Nextcloud (migration, controllers, real basic-auth sync), the Windows

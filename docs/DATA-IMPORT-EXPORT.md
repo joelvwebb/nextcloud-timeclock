@@ -1,7 +1,7 @@
 # Import and export
 
 **Data → Backup** writes one JSON file with every table and the settings (format shared by the Nextcloud app and the
-desktop app, so a backup made in one can be restored in the other). *Merge* adds what is missing and never duplicates;
+desktop app, so a backup made in one can be restored in the other). *Merge* adds what is missing and never duplicates (people are matched by Nextcloud login **or** name, so it is safe to repeat; `occ timeclock:import FILE --dry-run` shows what would be added);
 *Replace* wipes first.
 
 **Data → Import from CSV** accepts a CSV saved from Excel. The first row holds column names (case-insensitive; spaces
