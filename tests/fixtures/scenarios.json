@@ -1,0 +1,1143 @@
+[
+ {
+  "kind": "pay",
+  "name": "10h day",
+  "settings": {},
+  "employee": {},
+  "holidays": [],
+  "timeoff": [],
+  "punches": [
+   {
+    "in": "2026-12-14 08:00",
+    "out": "2026-12-14 18:00"
+   }
+  ],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "reg": 8,
+   "ot": 2,
+   "dt": 0,
+   "cost": 110
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "14h day",
+  "settings": {},
+  "employee": {},
+  "holidays": [],
+  "timeoff": [],
+  "punches": [
+   {
+    "in": "2026-12-14 06:00",
+    "out": "2026-12-14 20:00"
+   }
+  ],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "reg": 8,
+   "ot": 4,
+   "dt": 2
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "5x9h",
+  "settings": {},
+  "employee": {},
+  "holidays": [],
+  "timeoff": [],
+  "punches": [
+   {
+    "in": "2026-12-14 08:00",
+    "out": "2026-12-14 17:00"
+   },
+   {
+    "in": "2026-12-15 08:00",
+    "out": "2026-12-15 17:00"
+   },
+   {
+    "in": "2026-12-16 08:00",
+    "out": "2026-12-16 17:00"
+   },
+   {
+    "in": "2026-12-17 08:00",
+    "out": "2026-12-17 17:00"
+   },
+   {
+    "in": "2026-12-18 08:00",
+    "out": "2026-12-18 17:00"
+   }
+  ],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "reg": 40,
+   "ot": 5
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "6x8h weekly OT",
+  "settings": {},
+  "employee": {},
+  "holidays": [],
+  "timeoff": [],
+  "punches": [
+   {
+    "in": "2026-12-14 08:00",
+    "out": "2026-12-14 16:00"
+   },
+   {
+    "in": "2026-12-15 08:00",
+    "out": "2026-12-15 16:00"
+   },
+   {
+    "in": "2026-12-16 08:00",
+    "out": "2026-12-16 16:00"
+   },
+   {
+    "in": "2026-12-17 08:00",
+    "out": "2026-12-17 16:00"
+   },
+   {
+    "in": "2026-12-18 08:00",
+    "out": "2026-12-18 16:00"
+   },
+   {
+    "in": "2026-12-19 08:00",
+    "out": "2026-12-19 16:00"
+   }
+  ],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "reg": 40,
+   "ot": 8
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "7th day",
+  "settings": {
+   "seventh_day_ot": true
+  },
+  "employee": {},
+  "holidays": [],
+  "timeoff": [],
+  "punches": [
+   {
+    "in": "2026-12-14 08:00",
+    "out": "2026-12-14 16:00"
+   },
+   {
+    "in": "2026-12-15 08:00",
+    "out": "2026-12-15 16:00"
+   },
+   {
+    "in": "2026-12-16 08:00",
+    "out": "2026-12-16 16:00"
+   },
+   {
+    "in": "2026-12-17 08:00",
+    "out": "2026-12-17 16:00"
+   },
+   {
+    "in": "2026-12-18 08:00",
+    "out": "2026-12-18 16:00"
+   },
+   {
+    "in": "2026-12-19 08:00",
+    "out": "2026-12-19 16:00"
+   },
+   {
+    "in": "2026-12-20 08:00",
+    "out": "2026-12-20 16:00"
+   }
+  ],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "reg": 40,
+   "ot": 16
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "overnight splits days",
+  "settings": {},
+  "employee": {},
+  "holidays": [],
+  "timeoff": [],
+  "punches": [
+   {
+    "in": "2026-12-14 22:00",
+    "out": "2026-12-15 06:00"
+   }
+  ],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "total": 8,
+   "days_worked": 2
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "DST spring-forward overnight (New York)",
+  "settings": {
+   "timezone": "America/New_York"
+  },
+  "employee": {},
+  "holidays": [],
+  "timeoff": [],
+  "punches": [
+   {
+    "in": "2026-03-08 04:00",
+    "out": "2026-03-08 12:00"
+   }
+  ],
+  "range": [
+   "2026-03-02",
+   "2026-03-08"
+  ],
+  "expect": {
+   "total": 8,
+   "days_worked": 2,
+   "reg": 8
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "holiday premium on salaried is ignored",
+  "settings": {
+   "holiday_mult": 2
+  },
+  "employee": {
+   "salaried": 1,
+   "weekly_salary": 700
+  },
+  "holidays": [
+   {
+    "date": "2026-12-16",
+    "name": "H",
+    "hours": 8,
+    "affects_ot": 0
+   }
+  ],
+  "punches": [
+   {
+    "in": "2026-12-16 08:00",
+    "out": "2026-12-16 16:00"
+   }
+  ],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "hol_prem": 0,
+   "holiday": 0,
+   "cost": 700
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "auto break",
+  "settings": {
+   "break_auto": true,
+   "break_after_hours": 6,
+   "break_minutes": 30
+  },
+  "employee": {},
+  "holidays": [],
+  "timeoff": [],
+  "punches": [
+   {
+    "in": "2026-12-14 08:00",
+    "out": "2026-12-14 16:30"
+   }
+  ],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "total": 8
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "rounding 15",
+  "settings": {
+   "rounding_minutes": 15
+  },
+  "employee": {},
+  "holidays": [],
+  "timeoff": [],
+  "punches": [
+   {
+    "in": "2026-12-14 08:04",
+    "out": "2026-12-14 16:04"
+   }
+  ],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "total": 8,
+   "reg": 8
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "forced OT",
+  "settings": {},
+  "employee": {},
+  "holidays": [],
+  "timeoff": [],
+  "punches": [
+   {
+    "in": "2026-12-14 08:00",
+    "out": "2026-12-14 12:00",
+    "force_ot": 1
+   }
+  ],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "ot": 4,
+   "reg": 0
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "approved vacation",
+  "settings": {},
+  "employee": {},
+  "holidays": [],
+  "timeoff": [
+   {
+    "id": 1,
+    "type": "vacation"
+   }
+  ],
+  "punches": [
+   {
+    "in": "2026-12-14 09:00",
+    "out": "2026-12-14 17:00",
+    "source": "timeoff",
+    "timeoff_id": 1
+   }
+  ],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "leave": 8,
+   "vac": 8,
+   "cost": 80
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "approved sick",
+  "settings": {},
+  "employee": {},
+  "holidays": [],
+  "timeoff": [
+   {
+    "id": 2,
+    "type": "sick"
+   }
+  ],
+  "punches": [
+   {
+    "in": "2026-12-15 09:00",
+    "out": "2026-12-15 17:00",
+    "source": "timeoff",
+    "timeoff_id": 2
+   }
+  ],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "leave": 8,
+   "sick": 8,
+   "vac": 0
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "salaried",
+  "settings": {},
+  "employee": {
+   "salaried": 1,
+   "weekly_salary": 700
+  },
+  "holidays": [],
+  "timeoff": [],
+  "punches": [
+   {
+    "in": "2026-12-14 08:00",
+    "out": "2026-12-14 18:00"
+   }
+  ],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "reg": 10,
+   "ot": 0,
+   "cost": 700
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "ot exempt",
+  "settings": {},
+  "employee": {
+   "ot_exempt": 1
+  },
+  "holidays": [],
+  "timeoff": [],
+  "punches": [
+   {
+    "in": "2026-12-14 08:00",
+    "out": "2026-12-14 18:00"
+   }
+  ],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "reg": 10,
+   "ot": 0
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "daily OT off",
+  "settings": {
+   "daily_ot1": 0,
+   "daily_ot2": 0
+  },
+  "employee": {},
+  "holidays": [],
+  "timeoff": [],
+  "punches": [
+   {
+    "in": "2026-12-14 08:00",
+    "out": "2026-12-14 18:00"
+   }
+  ],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "reg": 10,
+   "ot": 0
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "holiday not worked",
+  "settings": {},
+  "employee": {},
+  "holidays": [
+   {
+    "date": "2026-12-16",
+    "name": "Test Day",
+    "hours": 8,
+    "affects_ot": 0
+   }
+  ],
+  "timeoff": [],
+  "punches": [],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "holiday": 8,
+   "total": 8,
+   "cost": 80
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "holiday worked premium",
+  "settings": {
+   "holiday_mult": 1.5
+  },
+  "employee": {},
+  "holidays": [
+   {
+    "date": "2026-12-16",
+    "name": "Test Day",
+    "hours": 8,
+    "affects_ot": 0
+   }
+  ],
+  "timeoff": [],
+  "punches": [
+   {
+    "in": "2026-12-16 08:00",
+    "out": "2026-12-16 16:00"
+   }
+  ],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "holiday": 8,
+   "hol_worked": 8,
+   "hol_prem": 40,
+   "total": 16,
+   "cost": 200
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "holiday min days not met",
+  "settings": {
+   "holiday_min_days": 90
+  },
+  "employee": {
+   "hire_date": "2026-12-10"
+  },
+  "holidays": [
+   {
+    "date": "2026-12-16",
+    "name": "Test Day",
+    "hours": 8,
+    "affects_ot": 0
+   }
+  ],
+  "timeoff": [],
+  "punches": [],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "holiday": 0
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "holiday min days met",
+  "settings": {
+   "holiday_min_days": 90
+  },
+  "employee": {
+   "hire_date": "2026-01-01"
+  },
+  "holidays": [
+   {
+    "date": "2026-12-16",
+    "name": "Test Day",
+    "hours": 8,
+    "affects_ot": 0
+   }
+  ],
+  "timeoff": [],
+  "punches": [],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "holiday": 8
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "holiday flag off",
+  "settings": {},
+  "employee": {
+   "no_holiday": 1
+  },
+  "holidays": [
+   {
+    "date": "2026-12-16",
+    "name": "Test Day",
+    "hours": 8,
+    "affects_ot": 0
+   }
+  ],
+  "timeoff": [],
+  "punches": [],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "holiday": 0
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "holiday counts toward OT",
+  "settings": {},
+  "employee": {},
+  "holidays": [
+   {
+    "date": "2026-12-18",
+    "name": "H",
+    "hours": 8,
+    "affects_ot": 1
+   }
+  ],
+  "timeoff": [],
+  "punches": [
+   {
+    "in": "2026-12-14 08:00",
+    "out": "2026-12-14 16:00"
+   },
+   {
+    "in": "2026-12-15 08:00",
+    "out": "2026-12-15 16:00"
+   },
+   {
+    "in": "2026-12-16 08:00",
+    "out": "2026-12-16 16:00"
+   },
+   {
+    "in": "2026-12-17 08:00",
+    "out": "2026-12-17 16:00"
+   },
+   {
+    "in": "2026-12-19 08:00",
+    "out": "2026-12-19 12:00"
+   }
+  ],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "reg": 32,
+   "ot": 4,
+   "holiday": 8,
+   "total": 44
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "min paid hours",
+  "settings": {
+   "min_paid_hours": 4
+  },
+  "employee": {},
+  "holidays": [],
+  "timeoff": [],
+  "punches": [
+   {
+    "in": "2026-12-14 09:00",
+    "out": "2026-12-14 10:00"
+   }
+  ],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "callin": 3,
+   "total": 4,
+   "cost": 40
+  }
+ },
+ {
+  "kind": "ledger",
+  "name": "hourly accrual",
+  "employee": {
+   "hire_date": "2026-12-01",
+   "rules": {
+    "vacation": {
+     "rate": 0.05,
+     "method": "hourly"
+    }
+   }
+  },
+  "punches": [
+   {
+    "in": "2026-12-01 08:00",
+    "out": "2026-12-01 18:00"
+   },
+   {
+    "in": "2026-12-02 08:00",
+    "out": "2026-12-02 18:00"
+   },
+   {
+    "in": "2026-12-03 08:00",
+    "out": "2026-12-03 18:00"
+   },
+   {
+    "in": "2026-12-04 08:00",
+    "out": "2026-12-04 18:00"
+   },
+   {
+    "in": "2026-12-05 08:00",
+    "out": "2026-12-05 18:00"
+   },
+   {
+    "in": "2026-12-06 08:00",
+    "out": "2026-12-06 18:00"
+   },
+   {
+    "in": "2026-12-07 08:00",
+    "out": "2026-12-07 18:00"
+   },
+   {
+    "in": "2026-12-08 08:00",
+    "out": "2026-12-08 18:00"
+   },
+   {
+    "in": "2026-12-09 08:00",
+    "out": "2026-12-09 18:00"
+   },
+   {
+    "in": "2026-12-10 08:00",
+    "out": "2026-12-10 18:00"
+   }
+  ],
+  "adjustments": [],
+  "timeoff": [],
+  "asOf": "2026-12-14",
+  "settings": {},
+  "expect": {
+   "vacation": {
+    "balance": 5.0
+   }
+  }
+ },
+ {
+  "kind": "ledger",
+  "name": "annual accrual",
+  "employee": {
+   "hire_date": "2026-12-01",
+   "rules": {
+    "vacation": {
+     "annual": 365,
+     "method": "annual"
+    }
+   }
+  },
+  "punches": [],
+  "adjustments": [],
+  "timeoff": [],
+  "asOf": "2026-12-14",
+  "settings": {},
+  "expect": {
+   "vacation": {
+    "balance": 14.0
+   },
+   "sick": {
+    "balance": 0
+   }
+  }
+ },
+ {
+  "kind": "ledger",
+  "name": "adjust and use",
+  "employee": {
+   "hire_date": "2026-12-01",
+   "rules": {
+    "vacation": {
+     "annual": 365,
+     "method": "annual"
+    }
+   }
+  },
+  "punches": [
+   {
+    "in": "2026-12-10 09:00",
+    "out": "2026-12-10 17:00",
+    "source": "timeoff",
+    "timeoff_id": 1
+   }
+  ],
+  "adjustments": [
+   {
+    "type": "vacation",
+    "date": "2026-12-05",
+    "hours": 10
+   }
+  ],
+  "timeoff": [
+   {
+    "id": 1,
+    "type": "vacation"
+   }
+  ],
+  "asOf": "2026-12-14",
+  "settings": {},
+  "expect": {
+   "vacation": {
+    "balance": 16.0
+   }
+  }
+ },
+ {
+  "kind": "ledger",
+  "name": "balance cap",
+  "employee": {
+   "hire_date": "2026-12-01",
+   "rules": {
+    "vacation": {
+     "annual": 365,
+     "cap": 10,
+     "method": "annual"
+    }
+   }
+  },
+  "punches": [],
+  "adjustments": [],
+  "timeoff": [],
+  "asOf": "2026-12-14",
+  "settings": {},
+  "expect": {
+   "vacation": {
+    "balance": 10.0
+   }
+  }
+ },
+ {
+  "kind": "ledger",
+  "name": "carryover cap",
+  "employee": {
+   "hire_date": "2025-12-20",
+   "rules": {
+    "vacation": {
+     "annual": 365,
+     "carry": 5,
+     "method": "annual"
+    }
+   }
+  },
+  "punches": [],
+  "adjustments": [],
+  "timeoff": [],
+  "asOf": "2026-01-05",
+  "settings": {},
+  "expect": {
+   "vacation": {
+    "balance": 10.0,
+    "years": [
+     {
+      "year": 2025,
+      "closing": 5.0,
+      "forfeited": 7.0
+     },
+     {
+      "year": 2026,
+      "opening": 5.0,
+      "accrued": 5.0,
+      "closing": 10.0
+     }
+    ]
+   }
+  }
+ },
+ {
+  "kind": "ledger",
+  "name": "use it or lose it",
+  "employee": {
+   "hire_date": "2025-12-20",
+   "rules": {
+    "vacation": {
+     "annual": 365,
+     "carry": -1,
+     "method": "annual"
+    }
+   }
+  },
+  "punches": [],
+  "adjustments": [],
+  "timeoff": [],
+  "asOf": "2026-01-05",
+  "settings": {},
+  "expect": {
+   "vacation": {
+    "balance": 5.0
+   }
+  }
+ },
+ {
+  "kind": "ledger",
+  "name": "sick hourly",
+  "employee": {
+   "hire_date": "2026-12-01",
+   "rules": {
+    "sick": {
+     "rate": 0.0333,
+     "method": "hourly"
+    }
+   }
+  },
+  "punches": [
+   {
+    "in": "2026-12-01 08:00",
+    "out": "2026-12-01 18:00"
+   },
+   {
+    "in": "2026-12-02 08:00",
+    "out": "2026-12-02 18:00"
+   },
+   {
+    "in": "2026-12-03 08:00",
+    "out": "2026-12-03 18:00"
+   }
+  ],
+  "adjustments": [],
+  "timeoff": [],
+  "asOf": "2026-12-14",
+  "settings": {},
+  "expect": {
+   "sick": {
+    "balance": 1.0
+   }
+  }
+ },
+ {
+  "kind": "ledger",
+  "name": "personal lump-sum grant and use",
+  "employee": {
+   "hire_date": "2026-01-01",
+   "rules": {
+    "personal": {
+     "method": "grant",
+     "annual": 24
+    }
+   }
+  },
+  "punches": [
+   {
+    "in": "2026-02-10 09:00",
+    "out": "2026-02-10 17:00",
+    "source": "timeoff",
+    "timeoff_id": 1
+   }
+  ],
+  "adjustments": [],
+  "timeoff": [
+   {
+    "id": 1,
+    "type": "personal"
+   }
+  ],
+  "asOf": "2026-03-01",
+  "settings": {},
+  "expect": {
+   "personal": {
+    "balance": 16.0,
+    "years": [
+     {
+      "year": 2026,
+      "accrued": 24.0,
+      "used": 8.0
+     }
+    ]
+   }
+  }
+ },
+ {
+  "kind": "ledger",
+  "name": "waiting period delays accrual",
+  "employee": {
+   "hire_date": "2026-12-01",
+   "rules": {
+    "vacation": {
+     "method": "annual",
+     "annual": 365,
+     "wait_days": 10
+    }
+   }
+  },
+  "punches": [],
+  "adjustments": [],
+  "timeoff": [],
+  "asOf": "2026-12-14",
+  "settings": {},
+  "expect": {
+   "vacation": {
+    "balance": 4.0
+   }
+  }
+ },
+ {
+  "kind": "ledger",
+  "name": "comp time earned by adjustment, then used",
+  "employee": {
+   "hire_date": "2026-12-01",
+   "rules": {}
+  },
+  "punches": [
+   {
+    "in": "2026-12-10 09:00",
+    "out": "2026-12-10 11:00",
+    "source": "timeoff",
+    "timeoff_id": 1
+   }
+  ],
+  "adjustments": [
+   {
+    "type": "comp",
+    "date": "2026-12-05",
+    "hours": 6
+   }
+  ],
+  "timeoff": [
+   {
+    "id": 1,
+    "type": "comp"
+   }
+  ],
+  "asOf": "2026-12-14",
+  "settings": {},
+  "expect": {
+   "comp": {
+    "balance": 4.0
+   }
+  }
+ },
+ {
+  "kind": "ledger",
+  "name": "floating holiday grant is separate from vacation",
+  "employee": {
+   "hire_date": "2026-01-01",
+   "rules": {
+    "floating": {
+     "method": "grant",
+     "annual": 8
+    },
+    "vacation": {
+     "method": "grant",
+     "annual": 80
+    }
+   }
+  },
+  "punches": [],
+  "adjustments": [],
+  "timeoff": [],
+  "asOf": "2026-06-01",
+  "settings": {},
+  "expect": {
+   "floating": {
+    "balance": 8.0
+   },
+   "vacation": {
+    "balance": 80.0
+   }
+  }
+ },
+ {
+  "kind": "ledger",
+  "name": "bereavement and jury are used-only, no balance",
+  "employee": {
+   "hire_date": "2026-12-01",
+   "rules": {}
+  },
+  "punches": [
+   {
+    "in": "2026-12-08 09:00",
+    "out": "2026-12-08 17:00",
+    "source": "timeoff",
+    "timeoff_id": 1
+   },
+   {
+    "in": "2026-12-09 09:00",
+    "out": "2026-12-09 13:00",
+    "source": "timeoff",
+    "timeoff_id": 2
+   }
+  ],
+  "adjustments": [],
+  "timeoff": [
+   {
+    "id": 1,
+    "type": "bereavement"
+   },
+   {
+    "id": 2,
+    "type": "jury"
+   }
+  ],
+  "asOf": "2026-12-14",
+  "settings": {},
+  "expect": {
+   "bereavement": {
+    "taken": 8.0
+   },
+   "jury": {
+    "taken": 4.0
+   }
+  }
+ },
+ {
+  "kind": "pay",
+  "name": "floating comp and jury pay as leave hours",
+  "settings": {},
+  "employee": {},
+  "holidays": [],
+  "timeoff": [
+   {
+    "id": 1,
+    "type": "floating"
+   },
+   {
+    "id": 2,
+    "type": "jury"
+   }
+  ],
+  "punches": [
+   {
+    "in": "2026-12-14 09:00",
+    "out": "2026-12-14 17:00",
+    "source": "timeoff",
+    "timeoff_id": 1
+   },
+   {
+    "in": "2026-12-15 09:00",
+    "out": "2026-12-15 13:00",
+    "source": "timeoff",
+    "timeoff_id": 2
+   }
+  ],
+  "range": [
+   "2026-12-14",
+   "2026-12-20"
+  ],
+  "expect": {
+   "leave": 12,
+   "oth": 12,
+   "vac": 0,
+   "cost": 120
+  }
+ }
+]

@@ -1,0 +1,14 @@
+node_modules/
+desktop/dist/
+desktop/renderer/timeclock.js
+desktop/renderer/station.js
+desktop/renderer/style.css
+android/.gradle/
+android/**/build/
+android/local.properties
+*.apk
+*.aab
+*.deb
+*.exe
+.DS_Store
+*.log

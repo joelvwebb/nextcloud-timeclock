@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Time Clock</string>
+    <string name="settings">Time Clock settings</string>
+</resources>

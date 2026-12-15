@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.TimeClock" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">#0082C9</item>
+        <item name="colorPrimaryDark">#00659B</item>
+        <item name="colorAccent">#0082C9</item>
+    </style>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+	<id>timeclock</id>
+	<name>Time Clock</name>
+	<summary>Employee time clock with PIN punch page, overtime rules, PTO, jobs, tips and payroll reports</summary>
+	<description><![CDATA[A full employee time clock for Nextcloud: web clock, public PIN/badge punch page (kiosk), jobs, departments, shifts, daily/weekly/7th-day overtime, rounding, auto break deduction, holidays, vacation and sick accrual, time-off requests and approvals, tips diary, email alerts, audit trail, and reports with CSV/PDF export.]]></description>
+	<version>1.0.0</version>
+	<licence>agpl</licence>
+	<author>Time Clock</author>
+	<namespace>TimeClock</namespace>
+	<category>office</category>
+	<category>organization</category>
+	<dependencies>
+		<nextcloud min-version="28" max-version="32"/>
+	</dependencies>
+	<navigations>
+		<navigation>
+			<name>Time Clock</name>
+			<route>timeclock.page.index</route>
+			<icon>app.svg</icon>
+		</navigation>
+	</navigations>
+</info>

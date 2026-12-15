@@ -1,0 +1,79 @@
+.tc { --tc-gap: 12px; color: var(--color-main-text); font-size: 14px; }
+#tc-root { padding: 12px 20px 60px; max-width: 1200px; margin: 0 auto; box-sizing: border-box; }
+.tc h2 { font-size: 20px; margin: 18px 0 10px; }
+.tc h3 { font-size: 16px; margin: 14px 0 8px; }
+.tc .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; border-bottom: 1px solid var(--color-border); padding-bottom: 8px; }
+.tc .tabs button { background: transparent; border: 0; border-radius: var(--border-radius-large, 12px); padding: 8px 14px; cursor: pointer; color: var(--color-main-text); }
+.tc .tabs button.active { background: var(--color-primary-element); color: var(--color-primary-element-text); }
+.tc .card { background: var(--color-background-hover); border: 1px solid var(--color-border); border-radius: var(--border-radius-large, 12px); padding: 16px; margin-bottom: 14px; }
+.tc .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--tc-gap); }
+.tc .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 10px; }
+.tc label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--color-text-maxcontrast); }
+.tc label.chk { flex-direction: row; align-items: center; gap: 8px; font-size: 14px; color: var(--color-main-text); }
+.tc input, .tc select, .tc textarea { margin: 0; min-width: 130px; }
+.tc input[type=checkbox] { min-width: 0; }
+.tc textarea { min-height: 60px; }
+.tc button.primary, .tc button.btn { cursor: pointer; }
+.tc button.danger { background: var(--color-error); color: #fff; border: 0; }
+.tc button.small { padding: 3px 9px; min-height: 0; font-size: 12px; }
+.tc .muted { color: var(--color-text-maxcontrast); }
+.tc table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+.tc th, .tc td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--color-border); vertical-align: top; }
+.tc th { font-size: 12px; color: var(--color-text-maxcontrast); white-space: nowrap; }
+.tc tfoot td { font-weight: 700; }
+.tc .tablewrap { overflow-x: auto; }
+.tc .big-clock { font-size: 44px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.tc .status-in { color: var(--color-success); font-weight: 700; }
+.tc .status-out { color: var(--color-text-maxcontrast); font-weight: 700; }
+.tc .pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: var(--color-background-darker); }
+.tc .pill.pending { background: var(--color-warning); color: #000; }
+.tc .pill.approved { background: var(--color-success); color: #fff; }
+.tc .pill.denied { background: var(--color-error); color: #fff; }
+.tc .msg { background: var(--color-primary-element-light, #e6f0fa); border-left: 4px solid var(--color-primary-element); padding: 8px 12px; margin: 8px 0; border-radius: 6px; }
+.tc .stat { font-size: 26px; font-weight: 600; }
+.tc .stat-l { font-size: 12px; color: var(--color-text-maxcontrast); }
+.tc-toast { position: fixed; bottom: 20px; right: 20px; z-index: 99999; padding: 12px 18px; border-radius: 8px; background: var(--color-main-background); border: 1px solid var(--color-border); box-shadow: 0 2px 12px rgba(0,0,0,.3); max-width: 360px; }
+.tc-toast.err { border-color: var(--color-error); color: var(--color-error); }
+.tc-modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 9998; display: flex; align-items: center; justify-content: center; }
+.tc-modal { background: var(--color-main-background); color: var(--color-main-text); padding: 20px; border-radius: 12px; width: min(720px, 94vw); max-height: 90vh; overflow: auto; }
+.tc-modal .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.tc-modal .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+.tc img.thumb { max-width: 220px; border-radius: 8px; }
+
+/* Public PIN station */
+body:has(#tc-station) { background: var(--color-primary-element, #0082c9); }
+.tc-station { max-width: 520px; margin: 0 auto; padding: 16px; }
+.tc-station .panel { background: var(--color-main-background); border-radius: 16px; padding: 20px; box-shadow: 0 4px 24px rgba(0,0,0,.25); margin-bottom: 14px; }
+.tc-station h1 { text-align: center; font-size: 22px; margin: 0 0 4px; }
+.tc-station .big-clock { text-align: center; font-size: 52px; }
+.tc-station .date { text-align: center; color: var(--color-text-maxcontrast); margin-bottom: 14px; }
+.tc-station .pinbox { width: 100%; font-size: 30px; text-align: center; letter-spacing: 8px; padding: 10px; box-sizing: border-box; }
+.tc-station .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+.tc-station .keypad button { font-size: 26px; padding: 14px 0; border-radius: 12px; cursor: pointer; min-height: 60px; }
+.tc-station .wide { width: 100%; font-size: 20px; padding: 14px; margin-top: 8px; cursor: pointer; }
+.tc-station .actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tc-station .actions-grid button { padding: 16px 8px; font-size: 16px; cursor: pointer; }
+.tc-station .result { text-align: center; font-size: 20px; padding: 10px; border-radius: 10px; margin-bottom: 10px; }
+.tc-station .result.ok { background: var(--color-success); color: #fff; }
+.tc-station .result.err { background: var(--color-error); color: #fff; }
+.tc-station .namelist { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-height: 50vh; overflow: auto; margin-bottom: 10px; }
+.tc-station .namelist button { padding: 12px 6px; cursor: pointer; }
+.tc-station .namelist button.sel { background: var(--color-primary-element); color: var(--color-primary-element-text); }
+.tc-station label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; margin-bottom: 8px; color: var(--color-text-maxcontrast); }
+.tc-station input, .tc-station select, .tc-station textarea { width: 100%; box-sizing: border-box; margin: 0; }
+.tc-station table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tc-station td, .tc-station th { padding: 4px 6px; border-bottom: 1px solid var(--color-border); text-align: left; }
+.tc-station .msg { background: var(--color-primary-element-light, #e6f0fa); border-left: 4px solid var(--color-primary-element); padding: 8px 12px; margin: 8px 0; border-radius: 6px; }
+.tc-station .stat-row { display: flex; justify-content: space-around; text-align: center; margin: 10px 0; }
+.tc-station .stat { font-size: 24px; font-weight: 600; }
+.tc-station .stat-l { font-size: 12px; color: var(--color-text-maxcontrast); }
+.tc-station video { display: none; }
+
+@media print {
+	#header, #app-navigation, .tabs, .noprint, button, .tc-toast { display: none !important; }
+	.tc table { font-size: 11px; }
+}
+
+.tc-modal .rules{display:flex;gap:12px;flex-wrap:wrap}
+.tc-modal .rules label{display:flex;flex-direction:column;flex:1 1 30%;min-width:160px;font-size:.85em}
+.tc-modal .rules input,.tc-modal .rules select{width:100%;box-sizing:border-box}
