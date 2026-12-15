@@ -60,34 +60,6 @@ organisation's Nextcloud server instead of one Windows PC, so it works from any 
 | Lock a finished pay period | Close the period | **Setup → Pay periods & locking** → *Lock through* |
 | Back up | Copy the `.mdb` | **Data → Backup** (and the nightly server backup) |
 
-## 1.3 What was brought over from MTS
-
-The MTS database was converted and imported on 15 December 2026. Imported:
-
-* **Departments, jobs, shifts and holidays** (86 holidays).
-* **306 employees** (17 deleted MTS employees with no time records were skipped), with department, shift, job, pay rate,
-  hire date, active/inactive, worker type (paid or volunteer) and e-mail.
-* **44,863 punches** — every MTS time entry — with job and note.
-* **1,214 time-off records** (509 MTS requests plus vacation/sick/personal time entries turned into approved time off).
-* **37 leave rules** from MTS accrual settings and **14 opening-balance adjustments**.
-
-Deliberately **not** imported: Social Security numbers, birth dates, home addresses, phone numbers, MTS passwords,
-bulletins and empty tables. Those stay only in the old MTS file.
-
-## 1.4 Things to do after switching
-
-1. **Give everyone their own PIN.** MTS stores PINs encrypted, so they could not be copied. Every imported person was
-   given the same starting PIN. People can share a PIN (they pick their name first), but personal PINs are safer:
-   set them in **People → Edit**.
-2. **Check pay rates.** Some active paid staff had no pay rate in MTS. Use the **People** tab filters
-   (*Worker / pay*) and sort by **Pay** to find them.
-3. **Review flagged punches.** Punches longer than 16 hours were imported but marked *edited* so they show up in the
-   **Exceptions & edits** report. MTS also contained a few punches dated in the future (typing mistakes in the old
-   data): run the **Daily hours detail** report for next year to find and fix them.
-4. **Link office staff to their Nextcloud logins** (People → Edit → *Nextcloud user*) if they should use the web clock.
-5. **Keep the old MTS file** read-only for a year in case an old record needs checking, then archive it securely
-   (it contains personal data).
-
 # 2. The parts of the system
 
 | Part | Who uses it | How to open it |
@@ -429,7 +401,7 @@ when the server is updated. PDFs and exports are saved to *Downloads*.
 * App files: `/var/snap/nextcloud/current/nextcloud/extra-apps/timeclock`. Check the version with
   `sudo nextcloud.occ app:list | grep timeclock`.
 * Errors: Nextcloud → Administration → Logging, or the Nextcloud log file, filtered for `timeclock`.
-* Re-importing a backup/conversion from the command line (safe to repeat; shows what it would add first):
+* Importing a backup file from the command line (safe to repeat; shows what it would add first):
   `sudo nextcloud.occ timeclock:import FILE --dry-run`, then without `--dry-run`.
 * Updating: install the new package, then `occ upgrade`; always raise the version number so Cloudflare serves the new
   files.
