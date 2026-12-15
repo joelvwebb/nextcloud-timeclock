@@ -142,6 +142,7 @@
 			else if (f.type === 'checkbox') el = h('input', { type: 'checkbox', checked: !!v });
 			else el = h('input', { type: f.type || 'text', step: f.step, min: f.min, value: v ?? '', placeholder: f.placeholder });
 			inputs[f.key] = el;
+			if (f.onchange) el.addEventListener('change', () => f.onchange(el.value, inputs));
 			return h('label', { class: f.type === 'checkbox' ? 'chk' : '' }, f.type === 'checkbox' ? [el, f.label] : [f.label, el], f.hint ? h('span', { class: 'muted' }, f.hint) : null);
 		}));
 		const bg = h('div', { class: 'tc-modal-bg' });
@@ -585,7 +586,7 @@
 						h('button', { class: 'btn small danger', onclick: safe(async () => { if (!confirm('Delete?')) return; await api('DELETE', `/entity/${entity}/${r.id}`); await loadLookups(); load(); }) }, 'Delete')]; },
 				}));
 		};
-		const edit = r => modal((r ? 'Edit ' : 'Add ') + title.toLowerCase(), fieldsFn(), r || defaults || {}, async v => {
+		const edit = r => modal((r ? 'Edit ' : 'Add ') + title.toLowerCase(), fieldsFn(r), r || defaults || {}, async v => {
 			if (r) await api('PUT', `/entity/${entity}/${r.id}`, v); else await api('POST', '/entity/' + entity, v);
 			await loadLookups(); load();
 		});
@@ -609,10 +610,27 @@
 		const nameOf = (list, id) => (list.find(x => x.id === id) || {}).name || '';
 		const deptName = id => nameOf(lookups.departments, id);
 		const box = h('div');
+		let ncUsers = null;   // Nextcloud accounts for the "Nextcloud user" drop-down (web app only)
+		if (!me.desktop) { try { ncUsers = await api('GET', '/ncusers'); } catch (e) { ncUsers = null; } }
+		const uidField = row => {
+			if (!ncUsers) return { key: 'uid', label: 'Nextcloud user ID', hint: 'Links to a login (optional – PIN-only staff can leave blank)' };
+			const linked = {}; (lookups.allEmployees || []).forEach(e => { if (e.uid && (!row || e.id !== row.id)) linked[e.uid] = e.name; });
+			const cur = row && row.uid;
+			const list = ncUsers.slice();
+			if (cur && !list.some(u => u.uid === cur)) list.unshift({ uid: cur, name: cur + ' (account not found)', enabled: true });
+			return { key: 'uid', label: 'Nextcloud user', type: 'select',
+				hint: 'The login this person uses for the web clock (optional – PIN-only staff can leave it on "none"). Picking an account fills in a blank name and email.',
+				options: [['', '— none (PIN / kiosk only) —']].concat(list.map(u => [u.uid, `${u.name}${u.name !== u.uid ? ' (' + u.uid + ')' : ''}${u.enabled === false ? ' – disabled' : ''}${linked[u.uid] ? ' – already linked to ' + linked[u.uid] : ''}`])),
+				onchange: (v, inputs) => {
+					const u = ncUsers.find(x => x.uid === v); if (!u) return;
+					if (inputs.name && !inputs.name.value.trim()) inputs.name.value = u.name;
+					if (inputs.email && !inputs.email.value.trim() && u.email) inputs.email.value = u.email;
+				} };
+		};
 		const imp = me.desktop ? null : h('button', { class: 'btn', onclick: safe(async () => { const r = await api('POST', '/employees/import'); toast(`Imported ${r.added} user(s)`); render(); }) }, '⬇ Import all Nextcloud users');
 		const card = crud('employees', 'Employees', [['name', 'Name'], ['uid', 'NC user'], ['email', 'Email'], ['pin', 'PIN'], ['badge', 'Badge'], ['dept', 'Department'], ['shift', 'Shift'], ['job', 'Default job'], ['pay', 'Pay'], ['flsa', 'FLSA'], ['hire_date', 'Hired'], ['active_s', 'Active']],
-			() => [
-				{ key: 'name', label: 'Name' }, { key: 'uid', label: 'Nextcloud user ID', hint: 'Links to a login (optional – PIN-only staff can leave blank)' },
+			row => [
+				{ key: 'name', label: 'Name' }, uidField(row),
 				{ key: 'email', label: 'Email', type: 'email' }, { key: 'pin', label: 'PIN (3–10 digits)' }, { key: 'badge', label: 'Badge / card / fob code', hint: 'Barcode, magstripe or RFID readers that type into a field' },
 				{ key: 'department_id', label: 'Department', type: 'select', options: opts(lookups.departments, d => d.name), num: true },
 				{ key: 'shift_id', label: 'Shift', type: 'select', options: opts(lookups.shifts, s => s.name), num: true },

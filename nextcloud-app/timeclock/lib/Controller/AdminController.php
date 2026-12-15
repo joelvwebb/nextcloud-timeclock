@@ -54,6 +54,12 @@ class AdminController extends BaseController {
 				}
 			}
 		}
+		if (!empty($d['uid'])) {
+			$other = $this->repo->firstWhere('employees', [['uid', '=', (string)$d['uid']]]);
+			if ($other && $other['id'] !== $id) {
+				throw new UserError('That Nextcloud user is already linked to ' . $other['name'] . '. Unlink it there first.');
+			}
+		}
 		if (!empty($d['pin']) && !preg_match('/^\d{3,10}$/', (string)$d['pin'])) {
 			throw new UserError('PIN must be 3–10 digits.');
 		}
@@ -178,6 +184,20 @@ class AdminController extends BaseController {
 			}
 			$this->audit('admin_update', 'leave rules', $id);
 			return ['ok' => true];
+		});
+	}
+
+	/** Nextcloud accounts, for linking an employee to a login (People → Edit). */
+	#[NoAdminRequired]
+	public function ncUsers(): DataResponse {
+		return $this->guard(function () {
+			$this->needAdmin();
+			$out = [];
+			foreach ($this->users->search('') as $u) {
+				$out[] = ['uid' => $u->getUID(), 'name' => $u->getDisplayName(), 'email' => (string)$u->getEMailAddress(), 'enabled' => $u->isEnabled()];
+			}
+			usort($out, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
+			return $out;
 		});
 	}
 

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.4.1
+- **People → Edit:** the Nextcloud user is now picked from a drop-down of the server's accounts (display name and user id; disabled accounts and accounts already linked to someone else are marked). Picking an account fills in a blank name and email. One account can no longer be linked to two people.
+
 ## 1.4.0
 - **People tab:** search box, click any column to sort, and filters for status (active / inactive / everyone), department, shift, worker/pay type, FLSA status, Nextcloud login and PIN. More columns: email, shift, default job, FLSA, hire date. Every setup list (jobs, shifts, holidays, …) can now be searched and sorted.
 - **Hide inactive employees** (Setup → General, on by default): inactive people are left out of pick lists, reports and Who's in. They never appear on the PIN station.
