@@ -246,9 +246,10 @@ function createRouter({ db, desktop }) {
 	/* entities */
 	const ent = e => { if (!ENTITIES.includes(e)) throw new UserError('Unknown entity', 404); return e; };
 	function checkEmployee(d, id) {
-		for (const k of ['pin', 'badge']) if (d[k]) for (const k2 of ['pin', 'badge']) {
+		// PINs may be shared (the station asks for the name first); badges sign in without a name, so they stay unique.
+		for (const [k, against] of [['badge', ['pin', 'badge']], ['pin', ['badge']]]) if (d[k]) for (const k2 of against) {
 			const other = db.find('employees', x => x[k2] === String(d[k]));
-			if (other && other.id !== id) throw new UserError(`That ${k} is already used by another employee.`);
+			if (other && other.id !== id) throw new UserError(k === 'pin' ? `That PIN is the badge code of ${other.name}. Choose another PIN.` : `That badge code is already used by ${other.name}.`);
 		}
 		if (d.pin && !/^\d{3,10}$/.test(String(d.pin))) throw new UserError('PIN must be 3–10 digits.');
 		if (d.name !== undefined && String(d.name).trim() === '') throw new UserError('Name is required.');

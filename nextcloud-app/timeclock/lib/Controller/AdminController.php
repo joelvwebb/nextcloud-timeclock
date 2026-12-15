@@ -44,12 +44,15 @@ class AdminController extends BaseController {
 	}
 
 	private function checkEmployee(array $d, ?int $id): array {
-		foreach (['pin', 'badge'] as $k) {
+		// PINs may be shared: the station always asks for the name first. Badges sign in without a name, so a badge
+		// must be unique and may not equal anyone's PIN, and a PIN may not equal someone's badge.
+		$checks = ['badge' => ['pin', 'badge'], 'pin' => ['badge']];
+		foreach ($checks as $k => $against) {
 			if (!empty($d[$k])) {
-				foreach (['pin', 'badge'] as $k2) {
+				foreach ($against as $k2) {
 					$other = $this->repo->firstWhere('employees', [[$k2, '=', (string)$d[$k]]]);
 					if ($other && $other['id'] !== $id) {
-						throw new UserError("That $k is already used by another employee.");
+						throw new UserError($k === 'pin' ? 'That PIN is the badge code of ' . $other['name'] . '. Choose another PIN.' : "That badge code is already used by {$other['name']}.");
 					}
 				}
 			}

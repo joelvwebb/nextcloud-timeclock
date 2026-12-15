@@ -69,10 +69,15 @@ function fresh(file = 'a.json') {
 		assert.strictEqual((await call('POST', '/station/local/login', { employee_id: 1, pin: '5555' })).status, 429);
 	});
 
-	await test('duplicate PIN/badge rejected, PIN must be digits', async () => {
+	await test('shared PINs allowed (name picked first); badges unique; PIN must be digits', async () => {
 		const { ok, call } = fresh();
-		await ok('POST', '/apps/timeclock/api/entity/employees', { name: 'A', pin: '1111' });
-		assert.strictEqual((await call('POST', '/apps/timeclock/api/entity/employees', { name: 'B', pin: '1111' })).status, 400);
+		const a = await ok('POST', '/apps/timeclock/api/entity/employees', { name: 'A', pin: '1111', badge: 'X1' });
+		const b = await ok('POST', '/apps/timeclock/api/entity/employees', { name: 'B', pin: '1111' });          // same PIN: fine
+		assert.strictEqual((await ok('POST', '/station/local/login', { employee_id: b.id, pin: '1111' })).employee.name, 'B');
+		assert.strictEqual((await ok('POST', '/station/local/login', { employee_id: a.id, pin: '1111' })).employee.name, 'A');
+		assert.strictEqual((await call('POST', '/apps/timeclock/api/entity/employees', { name: 'D', badge: 'X1' })).status, 400);  // badge taken
+		assert.strictEqual((await call('POST', '/apps/timeclock/api/entity/employees', { name: 'E', badge: '1111' })).status, 400); // badge = a PIN
+		assert.strictEqual((await call('POST', '/apps/timeclock/api/entity/employees', { name: 'F', pin: 'X1' })).status, 400);    // PIN = a badge
 		assert.strictEqual((await call('POST', '/apps/timeclock/api/entity/employees', { name: 'C', pin: 'abc' })).status, 400);
 	});
 

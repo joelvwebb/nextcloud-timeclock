@@ -183,12 +183,15 @@ class DataService {
 		if ($ref === '') {
 			return null;
 		}
-		foreach ($this->repo->all('employees') as $e) {
-			if (strcasecmp($e['name'], $ref) === 0 || ($e['uid'] !== '' && strcasecmp($e['uid'], $ref) === 0) || ($e['pin'] !== '' && $e['pin'] === $ref)) {
+		$all = $this->repo->all('employees');
+		foreach ($all as $e) {
+			if (strcasecmp($e['name'], $ref) === 0 || ($e['uid'] !== '' && strcasecmp($e['uid'], $ref) === 0)) {
 				return $e;
 			}
 		}
-		return null;
+		// a PIN identifies someone only if nobody else shares it
+		$byPin = array_values(array_filter($all, fn ($e) => $e['pin'] !== '' && $e['pin'] === $ref));
+		return count($byPin) === 1 ? $byPin[0] : null;
 	}
 
 	private function lookup(string $table, string $ref, bool $create): int {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.2
+- **Shared PINs:** several people may now use the same PIN (the station always asks for the name first, so each person still signs in as themselves). Badge / card codes stay unique, because a badge scan signs in without a name, and a PIN may not equal someone's badge code.
+- CSV imports that refer to an employee by PIN only match when exactly one person has that PIN (otherwise use the name).
+
 ## 1.4.1
 - **People → Edit:** the Nextcloud user is now picked from a drop-down of the server's accounts (display name and user id; disabled accounts and accounts already linked to someone else are marked). Picking an account fills in a blank name and email. One account can no longer be linked to two people.
 - **Import (merge) is safer to repeat:** an employee already present is recognised by Nextcloud user id *or* name (case and extra spaces ignored), so re-importing after linking people to logins no longer duplicates them and their punches. `occ timeclock:import --dry-run` now shows exactly what would be added (with employee names) without changing anything.

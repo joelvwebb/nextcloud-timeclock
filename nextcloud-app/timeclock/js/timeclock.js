@@ -631,7 +631,7 @@
 		const card = crud('employees', 'Employees', [['name', 'Name'], ['uid', 'NC user'], ['email', 'Email'], ['pin', 'PIN'], ['badge', 'Badge'], ['dept', 'Department'], ['shift', 'Shift'], ['job', 'Default job'], ['pay', 'Pay'], ['flsa', 'FLSA'], ['hire_date', 'Hired'], ['active_s', 'Active']],
 			row => [
 				{ key: 'name', label: 'Name' }, uidField(row),
-				{ key: 'email', label: 'Email', type: 'email' }, { key: 'pin', label: 'PIN (3–10 digits)' }, { key: 'badge', label: 'Badge / card / fob code', hint: 'Barcode, magstripe or RFID readers that type into a field' },
+				{ key: 'email', label: 'Email', type: 'email' }, { key: 'pin', label: 'PIN (3–10 digits)', hint: 'Several people may share a PIN: at the station they pick their name first' }, { key: 'badge', label: 'Badge / card / fob code', hint: 'Barcode, magstripe or RFID readers that type into a field' },
 				{ key: 'department_id', label: 'Department', type: 'select', options: opts(lookups.departments, d => d.name), num: true },
 				{ key: 'shift_id', label: 'Shift', type: 'select', options: opts(lookups.shifts, s => s.name), num: true },
 				{ key: 'job_id', label: 'Default job', type: 'select', options: opts(lookups.jobs, j => j.name), num: true },

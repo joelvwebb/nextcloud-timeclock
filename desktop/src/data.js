@@ -116,7 +116,10 @@ function randomPin(db) {
 function findEmployee(db, ref) {
 	ref = String(ref || '').trim();
 	if (!ref) return null;
-	return db.find('employees', e => lower(e.name) === lower(ref) || (e.uid && lower(e.uid) === lower(ref)) || (e.pin && e.pin === ref));
+	const hit = db.find('employees', e => lower(e.name) === lower(ref) || (e.uid && lower(e.uid) === lower(ref)));
+	if (hit) return hit;
+	const byPin = db.all('employees', e => e.pin && e.pin === ref);   // a PIN identifies someone only if nobody else shares it
+	return byPin.length === 1 ? byPin[0] : null;
 }
 
 function lookup(db, table, ref, create) {
